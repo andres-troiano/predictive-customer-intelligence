@@ -56,17 +56,14 @@ Thumbs.db
 *.swp
 
 # Generated research artifacts: ignore by default; allowlist only reviewed placeholders.
-# Empirical tables, metrics, figures and run summaries require publication clearance.
+# Selectively allowlist individual aggregate artifacts only after content review.
 # Un-ignore directories first so nested .gitkeep allowlisting can work.
 artifacts/**
 !artifacts/**/
 !artifacts/**/.gitkeep
 
-# Empirical / historical milestone reports with KKBox-derived findings: keep local
-# until publication clearance. Methodology specs live outside this directory.
-docs/milestone_reports/**
-!docs/milestone_reports/
-!docs/milestone_reports/.gitkeep
+# Milestone reports under docs/milestone_reports/ are eligible for version control
+# after content review (see project_design.md §10.2). Do not ignore that directory.
 
 # Owner-local governance notes (untracked by design)
 docs/local/

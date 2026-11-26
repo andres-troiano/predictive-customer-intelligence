@@ -2,14 +2,29 @@
 
 Survival analysis, retention, and restricted-horizon customer lifetime value modeling for subscription customers.
 
-**Status:** M0 — Dataset Feasibility complete; recommendation `conditional go` pending owner review.  
+**Status:** M0 complete; V1 development may proceed under owner stage approval.  
 **Design:** [`docs/project_design.md`](docs/project_design.md)  
 **M0 protocol:** [`docs/m0_dataset_feasibility.md`](docs/m0_dataset_feasibility.md)  
-**M0 report:** [`docs/milestone_reports/m0_report.md`](docs/milestone_reports/m0_report.md)
+**M0 report:** [`docs/milestone_reports/m0_report.md`](docs/milestone_reports/m0_report.md)  
+**M0 targeted review:** [`docs/milestone_reports/m0_targeted_review.md`](docs/milestone_reports/m0_targeted_review.md)
+
+## Dataset and Usage Policy
+
+This project is an independent educational and methodological research initiative focused on customer intelligence, survival analysis, and customer lifetime value modeling.
+
+It uses the [WSDM – KKBox's Churn Prediction Challenge dataset](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/data), subject to the original [competition rules](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/rules).
+
+The dataset remains subject to its original usage restrictions and is not covered by the software license of this repository.
+
+This repository publishes only source code, methodological documentation, and non-identifying aggregate research findings. Original data, customer-level records, identifiers, processed datasets, and individual predictions are not redistributed.
+
+To reproduce the experiments, users must obtain the dataset independently through Kaggle and accept the applicable competition rules.
+
+This project is not affiliated with or endorsed by KKBox or Kaggle.
 
 ## Current milestone
 
-M0 audits whether the KKBox Churn Prediction Challenge transactions and membership files can support the provisional V1 design (early prediction at days 30/60, ~180-day payment horizon, chronological evaluation).
+M0 assessed whether the KKBox transactions and membership files can support the V1 design (early prediction at days 30/60, 180-day payment horizon, chronological evaluation). See the milestone reports for evidence and adopted decisions.
 
 Empirical diagnostics require locally available competition files obtained under accepted Kaggle rules. Raw data are not redistributed by this repository.
 
@@ -21,7 +36,7 @@ Requires Python ≥ 3.11 and [`uv`](https://docs.astral.sh/uv/).
 uv sync --extra dev
 ```
 
-## Data acquisition (owner action)
+## Data acquisition
 
 1. Create or sign in to a [Kaggle](https://www.kaggle.com/) account.
 2. Open [WSDM - KKBox's Churn Prediction Challenge](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge) and **accept the competition rules**.
@@ -58,5 +73,6 @@ uv run pytest -q
 
 ## Scope notes
 
-- Do not commit or push data, credentials, DuckDB files, or restricted artifacts.
-- Do not start M1 without an owner-reviewed M0 go/no-go decision.
+- Do not commit or push raw data, credentials, DuckDB files, customer-level outputs, or unreviewed generated artifacts.
+- Generated files under `artifacts/` remain git-ignored by default; allowlist only after content review.
+- Proceed to later milestones only with owner approval of the relevant stage.

@@ -1,8 +1,8 @@
 # Predictive Customer Intelligence
 
 **Survival Analysis, Retention & Customer Lifetime Value Modeling**  
-**Status:** V1 design updated after M0 targeted review; KKBox is the selected dataset for local research (conditional go). External publication remains a separate gate.  
-**Scope:** Local, reproducible portfolio research project.
+**Status:** M0 approved; KKBox is the selected dataset for V1 educational research. Public release is subject to content review under Section 10.2.  
+**Scope:** Independent, reproducible educational and methodological research project.
 
 ## 1. Purpose
 
@@ -12,7 +12,7 @@ Subscription businesses need to understand customer retention and monetization b
 
 The project follows **Understand → Model → Evaluate → Inform decisions**. V1 provides predictive evidence for business decisions; it does not claim to optimize growth, identify causal effects, or estimate profitability.
 
-The intended outcome is a self-contained Data Science project suitable for publication subject to dataset-use clearance demonstrating statistical modeling, analytical data modeling, temporal evaluation, and business interpretation. It should remain useful even if no optional extension is implemented. Predictive performance is an empirical result, not a guaranteed outcome.
+The intended outcome is a self-contained educational Data Science project demonstrating statistical modeling, analytical data modeling, temporal evaluation, and business interpretation, suitable for publication under the dataset-use and content-review policy in Section 10.2. It should remain useful even if no optional extension is implemented. Predictive performance is an empirical result, not a guaranteed outcome.
 
 ## 2. Research questions
 
@@ -270,9 +270,9 @@ The owner defines and approves methodological decisions with a technical collabo
 
 Do not commit or push. Do not proceed to a subsequent milestone or expand scope without owner approval. Do not add models or tools solely for portfolio breadth. Preserve the final test for assessment, avoid exhaustive EDA and unnecessary documentation, and revisit scope if a milestone becomes disproportionately expensive. Portfolio work must not displace job applications.
 
-## 10. M0 closure and remaining gates
+## 10. M0 closure and remaining decisions
 
-M0 supports a conditional go for local research. The historical M0 report and targeted review remain evidence for the decisions in this specification; they are not replacements for the final M1 contracts. Local implementation may proceed following owner approval of the relevant stage; this does not authorize external publication.
+M0 is approved for V1 development. The historical M0 report and targeted review remain evidence for the decisions in this specification; they are not replacements for the final M1 contracts. Implementation may proceed following owner approval of the relevant stage. Public release is subject to the content-review policy in Section 10.2.
 
 ### 10.1 Items carried into M1–M4
 
@@ -286,18 +286,17 @@ M0 supports a conditional go for local research. The historical M0 report and ta
 | Reactivation economics | Recompute by landmark and observable state using final contracts, including remaining-payment denominators; observed frequencies are not censoring-adjusted probabilities |
 | Structured CLV | Bounded monthly-plan comparator; no multi-state expansion |
 | Survival model and estimand details, regression estimator, final metrics | M2–M4; freeze evaluation rules before model comparison |
-| External publication of empirical results | Pending clarification; hard gate for public release |
+| External publication of empirical results | Non-identifying aggregate findings are publication candidates, subject to owner content review and applicable competition terms; individual clearance is not a project prerequisite |
 
 ### 10.2 Dataset use, Git and publication policy
 
-Official source: [KKBox competition rules](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/rules), Sections 7 and 8. The rules support educational/research use after acceptance and public sharing of original code subject to the applicable conditions. Redistribution of Competition Data is restricted. External publication of portfolio results and aggregate empirical findings has not been explicitly cleared for this project; seek clarification from Kaggle or the sponsor. Do not treat this document as a legal authorization.
+Official source: [KKBox competition rules](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/rules), Sections 7 and 8. This is an independent educational and methodological research project. The rules support educational/research use after acceptance and public sharing of code subject to applicable conditions. Redistribution of Competition Data is restricted. The project treats publication of non-identifying aggregate research findings as consistent with its educational purpose, subject to content review and the applicable terms. Individual written clearance is not a project prerequisite. This is a project policy and interpretation, not a legal determination or an authorization from Kaggle or KKBox.
 
-Until clarification:
+- **Candidates for version control and public release:** original code, dependency manifests and lockfiles, generic configuration, synthetic fixtures, methodological documentation, reproduction instructions, milestone reports, and selected non-identifying aggregate statistics, metrics, tables and figures. Review actual content before committing or publishing. Do not release aggregates that reveal individual records, permit reconstruction of restricted data, or disclose unusually small or identifying groups. Respect applicable third-party rights. Any software license must exclude the dataset and material not covered by that license.
+- **Local only:** raw data, customer-level derived datasets, identifiers (including hashed identifiers), row-level traces, individual features, labels and predictions, local databases, credentials, and any outputs containing these materials. Do not rely on a private remote repository as authorization to transfer restricted content.
+- **Excluded by default:** generated artifacts, serialized trained models, notebook outputs, logs, dbt build outputs and temporary files. Selectively allowlist reviewed aggregate artifacts only when they have a clear documentation or communication purpose. Keep trained models local as a precaution under the current scope.
+- Use local processing; do not send restricted records to external model prompts, services or telemetry. Reproduction requires each user to obtain data independently through the official Kaggle process and accept the applicable rules. Include a dataset and usage policy in the README that distinguishes the educational purpose, the dataset terms, and the repository's software license. Do not imply affiliation with or endorsement by KKBox or Kaggle.
+- Keep private governance notes under `docs/local/` untracked. Milestone reports under `docs/milestone_reports/` are eligible for version control after content review. Ignore generated outputs by default. Audit tracked, staged, untracked and ignored paths as needed, and review the staged diff before committing. `.gitignore` does not untrack existing files or remove history. Cursor must never stage, commit, push or rewrite history on the owner's behalf.
+- The owner approves the contents and licensing of the public release. If a specific proposed use raises unresolved questions under the competition terms, keep the affected content local and seek clarification where warranted; do not block the entire project on an individual clearance request.
 
-- Original code, dependency manifests/lockfiles, generic configuration, synthetic fixtures, methodology and reproduction instructions that contain no restricted data or uncleared empirical results are candidates for Git, subject to review and third-party rights. Public code licensing must comply with the competition terms; any code license must explicitly exclude the dataset.
-- Keep raw and processed data, customer identifiers (including hashed identifiers), row-level traces, labels, predictions, model inputs, local databases, trained model artifacts, and data-containing logs or notebook outputs local and untracked. Treat data-derived reports, aggregate tables, metrics and figures as pending review, including material embedded in Markdown. Do not rely on private remote repositories as authorization to transfer restricted content.
-- Use local processing; do not send restricted records to external model prompts, services or telemetry. Share only authorized, non-identifying material. Reproduction requires each user to obtain data separately through the official Kaggle process and accept the applicable rules.
-- Audit tracked, staged, untracked and ignored paths and existing history for restricted content before committing or publishing. Ignore generated outputs by default and allowlist only specifically reviewed files. `.gitignore` does not untrack existing files or remove history. Never stage, commit, push or rewrite history on the owner's behalf.
-- Publication remains a separate owner-reviewed gate, including any requested written clarification, code license and final review of all candidate release contents. A code-only release is possible in principle if its content and licensing comply, but the intended full empirical portfolio release remains pending.
-
-See `m0_dataset_feasibility.md` for the original protocol and the M0 milestone reports for historical evidence. Preserve those reports locally; they contain empirical findings subject to the publication gate.
+See `m0_dataset_feasibility.md` for the original protocol and the M0 milestone reports for historical evidence. Preserve the historical reports unchanged; they may be versioned after content review under the current policy. Their previous publication recommendations reflect the policy at the time of the audit.
