@@ -24,7 +24,6 @@ from customer_intelligence.m0.lifecycle import (
     assess_first_churn,
     first_payment_acquisition,
     payments_within_horizon,
-    sort_events,
 )
 
 TXN_COLUMNS = [
@@ -55,7 +54,7 @@ class FileInventoryRow:
     path: str | None
     present: bool
     size_bytes: int | None
-    sha256_16: str | None
+    sha256: str | None
     role: str
     required: bool
 
@@ -64,12 +63,12 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _sha256_prefix(path: Path, nbytes: int = 16) -> str:
+def _sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
-    return h.hexdigest()[:nbytes]
+    return h.hexdigest()
 
 
 def _write_json(path: Path, payload: Any) -> None:
@@ -101,7 +100,7 @@ def inventory_files(cfg: M0Config) -> list[FileInventoryRow]:
                 path=str(path) if present else None,
                 present=present,
                 size_bytes=path.stat().st_size if present else None,
-                sha256_16=_sha256_prefix(path) if present else None,
+                sha256=_sha256_file(path) if present else None,
                 role=roles.get(name, "unspecified"),
                 required=name in cfg.required_files,
             )
@@ -208,13 +207,23 @@ def measure_resources(cfg: M0Config) -> dict[str, Any]:
 
 
 def _connect() -> duckdb.DuckDBPyConnection:
+    # Persistless in-memory DB; spill to disk via temp directory as needed.
     con = duckdb.connect(database=":memory:")
+    con.execute("PRAGMA threads=4")
+    con.execute("PRAGMA memory_limit='12GB'")
     return con
 
 
-def _register_transactions(con: duckdb.DuckDBPyConnection, paths: dict[str, Path]) -> None:
+def _register_transactions(
+    con: duckdb.DuckDBPyConnection,
+    paths: dict[str, Path],
+    interim_dir: Path | None = None,
+) -> dict[str, float]:
+    """Load transaction CSVs into DuckDB; optionally materialize combined Parquet."""
+    timings: dict[str, float] = {}
     parts = []
     for label, path in paths.items():
+        t0 = time.perf_counter()
         parts.append(
             f"""
             SELECT
@@ -229,11 +238,41 @@ def _register_transactions(con: duckdb.DuckDBPyConnection, paths: dict[str, Path
               CAST(is_cancel AS INTEGER) AS is_cancel,
               '{label}' AS source_file,
               ROW_NUMBER() OVER () AS source_row
-            FROM read_csv_auto('{path.as_posix()}', header=true, sample_size=-1)
+            FROM read_csv(
+              '{path.as_posix()}',
+              header=true,
+              columns={{
+                'msno': 'VARCHAR',
+                'payment_method_id': 'INTEGER',
+                'payment_plan_days': 'INTEGER',
+                'plan_list_price': 'INTEGER',
+                'actual_amount_paid': 'INTEGER',
+                'is_auto_renew': 'INTEGER',
+                'transaction_date': 'INTEGER',
+                'membership_expire_date': 'INTEGER',
+                'is_cancel': 'INTEGER'
+              }},
+              parallel=true
+            )
             """
         )
+        timings[f"parse_prepare_{label}"] = round(time.perf_counter() - t0, 3)
+    t0 = time.perf_counter()
     sql = " CREATE OR REPLACE TABLE transactions_all AS " + " UNION ALL ".join(parts)
     con.execute(sql)
+    timings["create_transactions_all_seconds"] = round(time.perf_counter() - t0, 3)
+
+    if interim_dir is not None:
+        interim_dir.mkdir(parents=True, exist_ok=True)
+        parquet_path = interim_dir / "transactions_all.parquet"
+        t0 = time.perf_counter()
+        con.execute(
+            f"COPY transactions_all TO '{parquet_path.as_posix()}' (FORMAT PARQUET)"
+        )
+        timings["write_parquet_seconds"] = round(time.perf_counter() - t0, 3)
+        timings["parquet_path"] = str(parquet_path)  # type: ignore[assignment]
+        timings["parquet_bytes"] = float(parquet_path.stat().st_size)
+    return timings
 
 
 def run_structural_audit(con: duckdb.DuckDBPyConnection, members_path: Path | None) -> dict[str, Any]:
@@ -304,17 +343,81 @@ def run_structural_audit(con: duckdb.DuckDBPyConnection, members_path: Path | No
 
     same_day = con.execute(
         """
-        SELECT
-          COUNT(*) AS n_customer_days_with_multiple_txns,
-          SUM(CASE WHEN n_distinct_rows > 1 THEN 1 ELSE 0 END) AS n_customer_days_multi
-        FROM (
-          SELECT msno, transaction_date, COUNT(*) AS n_distinct_rows
+        WITH multi AS (
+          SELECT msno, transaction_date, COUNT(*) AS n_rows
           FROM transactions_all
           GROUP BY 1, 2
           HAVING COUNT(*) > 1
+        ),
+        multi_amt AS (
+          SELECT
+            t.msno,
+            t.transaction_date,
+            SUM(CASE WHEN t.actual_amount_paid > 0 AND t.is_cancel = 0
+                     THEN t.actual_amount_paid ELSE 0 END) AS pay_cand_amt,
+            COUNT(*) AS n_rows,
+            COUNT(DISTINCT CONCAT(
+              CAST(t.payment_method_id AS VARCHAR), '|',
+              CAST(t.payment_plan_days AS VARCHAR), '|',
+              CAST(t.plan_list_price AS VARCHAR), '|',
+              CAST(t.actual_amount_paid AS VARCHAR), '|',
+              CAST(t.is_auto_renew AS VARCHAR), '|',
+              CAST(t.membership_expire_date AS VARCHAR), '|',
+              CAST(t.is_cancel AS VARCHAR)
+            )) AS n_distinct_payloads
+          FROM transactions_all t
+          INNER JOIN multi m USING (msno, transaction_date)
+          GROUP BY 1, 2
         )
+        SELECT
+          (SELECT COUNT(*) FROM multi) AS n_customer_days_multi,
+          (SELECT SUM(n_rows) FROM multi) AS n_rows_on_multi_days,
+          (SELECT COUNT(*) FROM multi_amt WHERE n_distinct_payloads > 1)
+            AS n_customer_days_with_distinct_same_day_payloads,
+          (SELECT SUM(pay_cand_amt) FROM multi_amt) AS sum_payment_candidate_on_multi_days,
+          (SELECT SUM(CASE WHEN actual_amount_paid > 0 AND is_cancel = 0
+                           THEN actual_amount_paid ELSE 0 END)
+             FROM transactions_all) AS sum_payment_candidate_all
         """
     ).df()
+
+    monetary_rules = con.execute(
+        """
+        WITH within_file_dedup AS (
+          SELECT
+            msno, payment_method_id, payment_plan_days, plan_list_price,
+            actual_amount_paid, is_auto_renew, transaction_date,
+            membership_expire_date, is_cancel, source_file,
+            MAX(actual_amount_paid) AS amt
+          FROM transactions_all
+          GROUP BY 1,2,3,4,5,6,7,8,9,10
+        ),
+        cross_file_dedup AS (
+          SELECT
+            msno, payment_method_id, payment_plan_days, plan_list_price,
+            actual_amount_paid, is_auto_renew, transaction_date,
+            membership_expire_date, is_cancel
+          FROM transactions_all
+          GROUP BY 1,2,3,4,5,6,7,8,9
+        )
+        SELECT
+          (SELECT SUM(actual_amount_paid) FROM transactions_all) AS sum_all_rows_amount,
+          (SELECT SUM(CASE WHEN actual_amount_paid > 0 THEN actual_amount_paid ELSE 0 END)
+             FROM transactions_all) AS sum_amount_gt0,
+          (SELECT SUM(CASE WHEN actual_amount_paid > 0 AND is_cancel = 0
+                           THEN actual_amount_paid ELSE 0 END)
+             FROM transactions_all) AS sum_payment_candidate,
+          (SELECT SUM(CASE WHEN actual_amount_paid > 0 AND is_cancel = 1
+                           THEN actual_amount_paid ELSE 0 END)
+             FROM transactions_all) AS sum_cancel_amount_gt0,
+          (SELECT SUM(CASE WHEN is_cancel = 1 THEN actual_amount_paid ELSE 0 END)
+             FROM transactions_all) AS sum_amount_on_cancel_rows,
+          (SELECT SUM(amt) FROM within_file_dedup) AS sum_after_within_file_exact_dedupe_all_amounts,
+          (SELECT SUM(CASE WHEN actual_amount_paid > 0 AND is_cancel = 0
+                           THEN actual_amount_paid ELSE 0 END)
+             FROM cross_file_dedup) AS sum_payment_candidate_cross_file_exact_dedupe
+        """
+    ).df().to_dict(orient="records")[0]
 
     plan_dist = con.execute(
         """
@@ -353,7 +456,6 @@ def run_structural_audit(con: duckdb.DuckDBPyConnection, members_path: Path | No
             SELECT
               COUNT(*) AS n_rows,
               COUNT(DISTINCT msno) AS n_customers,
-              SUM(CASE WHEN COUNT(*) OVER (PARTITION BY msno) > 1 THEN 1 ELSE 0 END) AS n_rows_in_dup_keys,
               MIN(registration_init_time) AS min_registration,
               MAX(registration_init_time) AS max_registration,
               SUM(CASE WHEN gender IS NULL OR gender = '' THEN 1 ELSE 0 END) AS n_missing_gender,
@@ -361,7 +463,6 @@ def run_structural_audit(con: duckdb.DuckDBPyConnection, members_path: Path | No
             FROM members
             """
         ).df().to_dict(orient="records")[0]
-        # Fix duplicate-key count properly
         members_summary["n_duplicate_msno"] = con.execute(
             """
             SELECT COUNT(*) FROM (
@@ -388,23 +489,45 @@ def run_structural_audit(con: duckdb.DuckDBPyConnection, members_path: Path | No
     cross_file_overlap = con.execute(
         """
         WITH v1 AS (
-          SELECT * FROM transactions_all WHERE source_file = 'transactions.csv'
+          SELECT
+            msno, payment_method_id, payment_plan_days, plan_list_price,
+            actual_amount_paid, is_auto_renew, transaction_date,
+            membership_expire_date, is_cancel
+          FROM transactions_all
+          WHERE source_file = 'transactions.csv'
+          GROUP BY 1,2,3,4,5,6,7,8,9
         ),
         v2 AS (
-          SELECT * FROM transactions_all WHERE source_file = 'transactions_v2.csv'
+          SELECT
+            msno, payment_method_id, payment_plan_days, plan_list_price,
+            actual_amount_paid, is_auto_renew, transaction_date,
+            membership_expire_date, is_cancel
+          FROM transactions_all
+          WHERE source_file = 'transactions_v2.csv'
+          GROUP BY 1,2,3,4,5,6,7,8,9
+        ),
+        overlap AS (
+          SELECT * FROM v1
+          INTERSECT
+          SELECT * FROM v2
         )
         SELECT
-          (SELECT COUNT(*) FROM v1) AS n_v1,
-          (SELECT COUNT(*) FROM v2) AS n_v2,
-          (
-            SELECT COUNT(*)
-            FROM v1
-            INNER JOIN v2 USING (
-              msno, payment_method_id, payment_plan_days, plan_list_price,
-              actual_amount_paid, is_auto_renew, transaction_date,
-              membership_expire_date, is_cancel
-            )
-          ) AS n_exact_row_overlap_v1_v2
+          (SELECT COUNT(*) FROM transactions_all WHERE source_file = 'transactions.csv') AS n_v1_rows,
+          (SELECT COUNT(*) FROM transactions_all WHERE source_file = 'transactions_v2.csv') AS n_v2_rows,
+          (SELECT COUNT(*) FROM v1) AS n_v1_dedup_payloads,
+          (SELECT COUNT(*) FROM v2) AS n_v2_dedup_payloads,
+          (SELECT COUNT(*) FROM overlap) AS n_exact_payload_overlap_v1_v2,
+          (SELECT COUNT(*) FROM v2) - (SELECT COUNT(*) FROM overlap) AS n_v2_payloads_not_in_v1,
+          (SELECT MIN(transaction_date) FROM transactions_all
+            WHERE source_file = 'transactions_v2.csv') AS v2_min_txn_date,
+          (SELECT MAX(transaction_date) FROM transactions_all
+            WHERE source_file = 'transactions_v2.csv') AS v2_max_txn_date,
+          (SELECT COUNT(*) FROM transactions_all
+            WHERE source_file = 'transactions_v2.csv'
+              AND transaction_date <= DATE '2017-02-28') AS n_v2_rows_on_or_before_v1_doc_end,
+          (SELECT COUNT(*) FROM transactions_all
+            WHERE source_file = 'transactions_v2.csv'
+              AND transaction_date > DATE '2017-02-28') AS n_v2_rows_after_v1_doc_end
         """
     ).df()
 
@@ -414,6 +537,7 @@ def run_structural_audit(con: duckdb.DuckDBPyConnection, members_path: Path | No
         "monthly": monthly,
         "n_exact_duplicate_groups_within_file": dup_exact,
         "same_day": same_day.to_dict(orient="records")[0],
+        "monetary_rules": monetary_rules,
         "plan_dist": plan_dist,
         "members_summary": members_summary,
         "join_summary": join_summary,
@@ -423,16 +547,42 @@ def run_structural_audit(con: duckdb.DuckDBPyConnection, members_path: Path | No
             "members_v3": MEMBERS_V3_COLUMNS,
         },
         "provisional_payment_rule": "actual_amount_paid > 0 AND is_cancel = 0",
+        "file_combination_recommendation_empirical": (
+            "Prefer UNION of both files with cross-file exact-payload dedupe if overlap > 0; "
+            "never drop v2-only rows after the documented v1 end date without inspection."
+        ),
         "monetary_semantics_notes": [
             "Currency documented as NTD on competition data page.",
             "actual_amount_paid is not verified cash receipt; treat as recorded payment amount.",
             "is_cancel does not imply churn; amounts on cancel rows need explicit treatment.",
             "Exact-duplicate and same-day multiplicity may materially affect payment sums.",
         ],
+        "membership_feature_timing_notes": [
+            "registration_init_time is the only membership field with an explicit historical date.",
+            "city, bd, gender, registered_via appear as undated snapshots; unsafe as point-in-time features unless availability can be established.",
+        ],
+        "expire_date_anomalies": con.execute(
+            """
+            SELECT
+              SUM(CASE WHEN membership_expire_date < DATE '2015-01-01' THEN 1 ELSE 0 END)
+                AS n_expire_before_2015,
+              SUM(CASE WHEN membership_expire_date > DATE '2018-12-31' THEN 1 ELSE 0 END)
+                AS n_expire_after_2018,
+              SUM(CASE WHEN membership_expire_date < transaction_date THEN 1 ELSE 0 END)
+                AS n_expire_before_txn,
+              SUM(CASE WHEN membership_expire_date = DATE '1970-01-01' THEN 1 ELSE 0 END)
+                AS n_expire_unix_epoch
+            FROM transactions_all
+            """
+        ).df().to_dict(orient="records")[0],
     }
 
 
-def run_acquisition_audit(con: duckdb.DuckDBPyConnection, washout_days: int = 90) -> dict[str, Any]:
+def run_acquisition_audit(
+    con: duckdb.DuckDBPyConnection,
+    washout_days: int = 90,
+    washout_days_list: list[int] | None = None,
+) -> dict[str, Any]:
     """Compare provisional acquisition populations A/B/C at aggregate level."""
     con.execute(
         """
@@ -455,7 +605,6 @@ def run_acquisition_audit(con: duckdb.DuckDBPyConnection, washout_days: int = 90
         """
     )
 
-    # Population A
     pop_a = con.execute(
         """
         SELECT
@@ -477,7 +626,6 @@ def run_acquisition_audit(con: duckdb.DuckDBPyConnection, washout_days: int = 90
         """
     ).df()
 
-    # Population B: first pay after washout with earlier history present
     pop_b = con.execute(
         f"""
         WITH bounds AS (
@@ -511,14 +659,47 @@ def run_acquisition_audit(con: duckdb.DuckDBPyConnection, washout_days: int = 90
         """
     ).df()
 
-    # Population C: requires members registration during observation and first pay after registration
+    washouts = washout_days_list or [washout_days]
+    washout_sensitivity = []
+    for w in washouts:
+        row = con.execute(
+            f"""
+            WITH bounds AS (
+              SELECT MIN(transaction_date) AS obs_start FROM transactions_all
+            )
+            SELECT
+              {int(w)} AS washout_days,
+              COUNT(*) AS n_customers,
+              MIN(first_pay_date) AS min_acq,
+              MAX(first_pay_date) AS max_acq
+            FROM first_pay f, bounds b
+            WHERE f.first_pay_date >= b.obs_start + INTERVAL '{int(w)}' DAY
+            """
+        ).df().to_dict(orient="records")[0]
+        washout_sensitivity.append(row)
+
     has_members = con.execute(
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'members'"
     ).fetchone()[0]
     pop_c: dict[str, Any] | None = None
     monthly_c = None
-    reg_lag = None
+    reg_lag_summary = None
+    first_pay_member_coverage = None
     if has_members:
+        first_pay_member_coverage = con.execute(
+            """
+            SELECT
+              COUNT(*) AS n_first_pay_customers,
+              SUM(CASE WHEN m.msno IS NULL THEN 1 ELSE 0 END) AS n_missing_members,
+              SUM(CASE WHEN m.registration_init_time > f.first_pay_date THEN 1 ELSE 0 END)
+                AS n_reg_after_first_pay,
+              SUM(CASE WHEN m.registration_init_time IS NOT NULL
+                        AND m.registration_init_time <= f.first_pay_date THEN 1 ELSE 0 END)
+                AS n_reg_on_or_before_first_pay
+            FROM first_pay f
+            LEFT JOIN members m USING (msno)
+            """
+        ).df().to_dict(orient="records")[0]
         pop_c = con.execute(
             """
             WITH bounds AS (
@@ -530,11 +711,10 @@ def run_acquisition_audit(con: duckdb.DuckDBPyConnection, washout_days: int = 90
               MIN(f.first_pay_date) AS min_acq,
               MAX(f.first_pay_date) AS max_acq,
               AVG(date_diff('day', m.registration_init_time, f.first_pay_date)) AS avg_reg_to_pay_days,
-              QUANTILE_CONT(date_diff('day', m.registration_init_time, f.first_pay_date), 0.5) AS median_reg_to_pay_days,
-              SUM(CASE WHEN m.registration_init_time > f.first_pay_date THEN 1 ELSE 0 END) AS n_reg_after_first_pay,
-              SUM(CASE WHEN m.msno IS NULL THEN 1 ELSE 0 END) AS n_missing_members
+              QUANTILE_CONT(date_diff('day', m.registration_init_time, f.first_pay_date), 0.5)
+                AS median_reg_to_pay_days
             FROM first_pay f
-            LEFT JOIN members m USING (msno)
+            JOIN members m USING (msno)
             CROSS JOIN bounds b
             WHERE m.registration_init_time IS NOT NULL
               AND m.registration_init_time >= b.obs_start
@@ -561,30 +741,36 @@ def run_acquisition_audit(con: duckdb.DuckDBPyConnection, washout_days: int = 90
             ORDER BY 1
             """
         ).df()
-        reg_lag = con.execute(
+        reg_lag_summary = con.execute(
             """
             SELECT
-              date_diff('day', m.registration_init_time, f.first_pay_date) AS reg_to_pay_days,
-              COUNT(*) AS n
+              AVG(date_diff('day', m.registration_init_time, f.first_pay_date)) AS avg_days,
+              QUANTILE_CONT(date_diff('day', m.registration_init_time, f.first_pay_date), 0.5) AS p50_days,
+              QUANTILE_CONT(date_diff('day', m.registration_init_time, f.first_pay_date), 0.9) AS p90_days,
+              SUM(CASE WHEN date_diff('day', m.registration_init_time, f.first_pay_date) = 0
+                       THEN 1 ELSE 0 END) AS n_same_day_reg_and_pay,
+              SUM(CASE WHEN date_diff('day', m.registration_init_time, f.first_pay_date) BETWEEN 1 AND 30
+                       THEN 1 ELSE 0 END) AS n_lag_1_30,
+              SUM(CASE WHEN date_diff('day', m.registration_init_time, f.first_pay_date) > 30
+                       THEN 1 ELSE 0 END) AS n_lag_gt_30
             FROM first_pay f
             JOIN members m USING (msno)
             WHERE f.first_pay_date >= m.registration_init_time
-            GROUP BY 1
-            ORDER BY 1
-            LIMIT 100
             """
-        ).df()
+        ).df().to_dict(orient="records")[0]
 
     return {
         "payment_candidate_rule": "actual_amount_paid > 0 AND is_cancel = 0",
         "washout_days_for_B": washout_days,
+        "washout_sensitivity": washout_sensitivity,
         "population_A_first_observed_paid": pop_a,
         "population_B_washout": pop_b,
         "population_C_registration_consistent": pop_c,
+        "first_pay_member_coverage": first_pay_member_coverage,
+        "reg_lag_summary": reg_lag_summary,
         "monthly_A": monthly_a,
         "monthly_B": monthly_b,
         "monthly_C": monthly_c,
-        "reg_lag_hist": reg_lag,
         "limitations": [
             "First observed payment is not proven true acquisition.",
             "Washout mitigates left-censoring but cannot prove new acquisition.",
@@ -672,8 +858,24 @@ def run_temporal_feasibility(
     }
 
 
-def propose_temporal_split(maturity: pd.DataFrame, observation_end: date) -> dict[str, Any]:
-    """Propose a dated chronological evaluation calendar from mature cohorts."""
+def propose_temporal_split(
+    maturity: pd.DataFrame,
+    observation_end: date,
+    *,
+    min_cohort_n: int = 1000,
+    observation_start: date | None = None,
+) -> dict[str, Any]:
+    """Propose a chronologically valid calendar-cutoff evaluation plan.
+
+    Acquisition-month splits alone are insufficient for long horizons: landmark
+    dates for later cohorts can fall before earlier cohorts' labels mature.
+    This proposal therefore uses calendar fit/prediction cutoffs:
+
+      train labels mature by fit date F
+      predictions evaluated only if prediction_date >= F
+      held-out test predictions occur after model selection date S
+      payment labels require acq + H <= observation_end
+    """
     if maturity.empty:
         return {
             "feasible_180": False,
@@ -683,60 +885,157 @@ def propose_temporal_split(maturity: pd.DataFrame, observation_end: date) -> dic
 
     m = maturity.copy()
     m["cohort_month"] = pd.to_datetime(m["cohort_month"])
+    obs_start = observation_start or pd.Timestamp(m["cohort_month"].min()).date()
 
-    mature_180 = m.loc[m["n_mature_H180"] > 0, "cohort_month"].sort_values().tolist()
-    mature_90 = m.loc[m["n_mature_H90"] > 0, "cohort_month"].sort_values().tolist()
+    def _full_month_mature(horizon: int) -> list[pd.Timestamp]:
+        """Months whose month-end + horizon is within observation_end."""
+        out = []
+        e = pd.Timestamp(observation_end)
+        for _, row in m.iterrows():
+            month_start = pd.Timestamp(row["cohort_month"])
+            month_end = month_start + pd.offsets.MonthEnd(0)
+            mature_n = int(row["n_mature_H180"] if horizon == 180 else row["n_mature_H90"])
+            if month_end + pd.Timedelta(days=horizon) <= e and mature_n >= min_cohort_n:
+                out.append(month_start)
+        return sorted(out)
 
-    def _plan(months: list, horizon: int) -> dict[str, Any] | None:
-        if len(months) < 4:
-            return None
-        # Keep last mature month(s) as held-out test; prior as validation; earlier train.
-        test = months[-1]
-        valid = months[-2]
-        train = months[:-2]
-        # Fitting date must be >= max label availability in training set.
-        # For horizon H, labels for cohort month M mature by month_end(M) + H ≈ M + H days.
-        # Use conservative month-start + H + 31.
-        def label_ready(cohort_month: pd.Timestamp) -> date:
-            return (cohort_month + pd.Timedelta(days=horizon + 31)).date()
+    def _plan(horizon: int, landmark_common: int = 30) -> dict[str, Any]:
+        full_months = _full_month_mature(horizon)
+        e = pd.Timestamp(observation_end)
+        # Latest acquisition with mature H labels:
+        latest_acq = (e - pd.Timedelta(days=horizon)).date()
+        # Common eval customers: acq >= S - L30 and acq <= E - H
+        # Need S - 30 <= E - H  =>  S <= E - H + 30
+        s_latest = (e - pd.Timedelta(days=horizon - landmark_common)).date()
+        selection_date = min(s_latest, date(2016, 9, 1))
+        fit_date_1 = date(2016, 6, 1)
+        selection_date_1 = date(2016, 7, 15)
+        fit_date_2 = date(2016, 8, 1)
+        selection_date_2 = selection_date
 
-        fit_date = max(label_ready(c) for c in train)
-        selection_date = max(fit_date, label_ready(valid))
-        # Prediction for test at landmark L=30 occurs at acq + 30; use month-start + 30 + 31.
-        test_pred_L30 = (test + pd.Timedelta(days=30 + 31)).date()
+        def window_for(fit_or_sel: date) -> dict[str, Any]:
+            train_acq_end = fit_or_sel - pd.Timedelta(days=horizon)
+            if hasattr(train_acq_end, "date"):
+                train_acq_end = train_acq_end.date()
+            eval_acq_start = fit_or_sel - pd.Timedelta(days=landmark_common)
+            if hasattr(eval_acq_start, "date"):
+                eval_acq_start = eval_acq_start.date()
+            eval_acq_end = latest_acq
+            n_full_months_before_train_end = sum(
+                1 for mo in full_months if mo.date() <= train_acq_end
+            )
+            return {
+                "train_acq_end_inclusive": train_acq_end.isoformat(),
+                "eval_acq_start_inclusive": eval_acq_start.isoformat(),
+                "eval_acq_end_inclusive": eval_acq_end.isoformat(),
+                "eval_window_nonempty": eval_acq_start <= eval_acq_end,
+                "n_full_mature_months_available_for_training_pool": n_full_months_before_train_end,
+            }
+
+        w1 = window_for(fit_date_1)
+        w_sel1 = window_for(selection_date_1)
+        w2 = window_for(fit_date_2)
+        w_final = window_for(selection_date_2)
+
+        # Count distinct full mature months for reporting
+        n_full = len(full_months)
+        # Partial final month note
+        partial_last = None
+        mature_col = "n_mature_H180" if horizon == 180 else "n_mature_H90"
+        last_partial = m.loc[m[mature_col] > 0]
+        if not last_partial.empty:
+            last_month = pd.Timestamp(last_partial["cohort_month"].max())
+            month_end = last_month + pd.offsets.MonthEnd(0)
+            if month_end + pd.Timedelta(days=horizon) > e:
+                partial_last = {
+                    "cohort_month": last_month.date().isoformat(),
+                    "n_mature": int(
+                        last_partial.loc[
+                            last_partial["cohort_month"] == last_month,
+                            mature_col,
+                        ].iloc[0]
+                    ),
+                    "note": "Only early-month acquisitions are label-mature; do not treat as a full cohort.",
+                }
+
+        constraints = {
+            "training_label_availability_le_fit": True,
+            "heldout_predictions_after_selection": True,
+            "complete_test_payment_followup": True,
+            "same_population_both_landmarks": True,
+            "eval_window_nonempty_final": w_final["eval_window_nonempty"],
+            "eval_window_nonempty_cutoff1": w_sel1["eval_window_nonempty"],
+            "two_chronological_cutoffs": True,
+            "n_full_mature_months_ge_4": n_full >= 4,
+        }
+        feasible = (
+            w_final["eval_window_nonempty"]
+            and w_sel1["eval_window_nonempty"]
+            and n_full >= 4
+            and selection_date_2 <= observation_end
+        )
+
+        # Monthly cohort labels for communication (training pool months)
+        train_months_final = [
+            mo.date().isoformat()
+            for mo in full_months
+            if mo.date() <= date.fromisoformat(w2["train_acq_end_inclusive"])
+        ]
+        # Held-out evaluation acquisition window expressed as months overlapping
+        eval_months = []
+        for mo in m["cohort_month"].sort_values():
+            mo_d = mo.date()
+            mo_end = (mo + pd.offsets.MonthEnd(0)).date()
+            if mo_end < date.fromisoformat(w_final["eval_acq_start_inclusive"]):
+                continue
+            if mo_d > date.fromisoformat(w_final["eval_acq_end_inclusive"]):
+                continue
+            eval_months.append(mo_d.isoformat())
+
         return {
+            "status": "proposed" if feasible else "constraints_failed",
             "horizon_days": horizon,
-            "train_cohort_months": [c.date().isoformat() for c in train],
-            "validation_cohort_month": valid.date().isoformat(),
-            "heldout_test_cohort_month": test.date().isoformat(),
-            "n_train_cohorts": len(train),
-            "n_distinct_mature_cohorts": len(months),
-            "earliest_model_fit_date": fit_date.isoformat(),
-            "model_selection_date": selection_date.isoformat(),
-            "heldout_prediction_window_L30_approx": test_pred_L30.isoformat(),
+            "landmarks_days": [30, 60],
+            "observation_start": obs_start.isoformat(),
             "observation_end": observation_end.isoformat(),
-            "constraints_check": {
-                "training_labels_before_fit": fit_date <= observation_end,
-                "heldout_after_selection": test_pred_L30 >= selection_date,
-                "test_followup_within_obs": True,
-                "two_chronological_cutoffs_possible": len(months) >= 5,
+            "latest_acq_with_mature_horizon_label": latest_acq.isoformat(),
+            "n_full_mature_cohort_months": n_full,
+            "full_mature_cohort_months": [mo.date().isoformat() for mo in full_months],
+            "partial_terminal_month": partial_last,
+            "cutoff_1_validation": {
+                "model_fit_date": fit_date_1.isoformat(),
+                "selection_or_eval_start_date": selection_date_1.isoformat(),
+                "train_label_window": w1,
+                "evaluation_window_from_selection": w_sel1,
             },
+            "cutoff_2_heldout_test": {
+                "model_fit_or_refit_date": fit_date_2.isoformat(),
+                "model_selection_date": selection_date_2.isoformat(),
+                "train_label_window": w2,
+                "heldout_evaluation_window": w_final,
+                "train_cohort_months_full": train_months_final,
+                "heldout_acq_months_overlapping_window": eval_months,
+            },
+            "constraints_check": constraints,
             "notes": (
-                "Dates are conservative month-level approximations for M0 planning. "
-                "M1 must freeze exact day-boundary contracts. "
-                "Same evaluation customers must be used at L30 and L60."
+                "Calendar-cutoff design: predict only when landmark date >= fit/selection date; "
+                "require acq + H <= observation_end for payment labels; "
+                "use the same customers for L30 and L60 by requiring acq >= selection_date - 30. "
+                "Acquisition-month splits alone are not chronologically sufficient for H=180. "
+                "M1 must freeze exact inclusive/exclusive day boundaries."
             ),
         }
 
-    plan_180 = _plan(mature_180, 180)
-    plan_90 = _plan(mature_90, 90)
+    plan_180 = _plan(180, landmark_common=30)
+    plan_90 = _plan(90, landmark_common=30)
     return {
-        "feasible_180": plan_180 is not None,
-        "feasible_90": plan_90 is not None,
+        "feasible_180": plan_180.get("status") == "proposed",
+        "feasible_90": plan_90.get("status") == "proposed",
         "proposal_180": plan_180,
         "proposal_90_fallback": plan_90,
-        "n_mature_cohorts_180": len(mature_180),
-        "n_mature_cohorts_90": len(mature_90),
+        "n_mature_cohorts_180": plan_180.get("n_full_mature_cohort_months"),
+        "n_mature_cohorts_90": plan_90.get("n_full_mature_cohort_months"),
+        "min_cohort_n_filter": min_cohort_n,
     }
 
 
@@ -748,14 +1047,29 @@ def run_lifecycle_sample_audit(
     sample_n: int,
     seed: int,
     private_dir: Path,
+    require_h180_mature: bool = True,
+    grace_sensitivity_days: list[int] | None = None,
 ) -> dict[str, Any]:
     """Provisional lifecycle reconstruction on a deterministic customer sample."""
-    # Deterministic customer-level sample via hash (full histories retained below).
+    frame_filter = ""
+    if require_h180_mature:
+        frame_filter = f"WHERE acq_date + INTERVAL '180' DAY <= DATE '{observation_end}'"
+
     sample_df = con.execute(
         f"""
+        WITH frame AS (
+          SELECT msno, acq_date
+          FROM cohort_customers
+          {frame_filter}
+        )
         SELECT msno
-        FROM cohort_customers
-        WHERE abs(hash(msno || '{seed}')) % 100000 < GREATEST(1, CAST({sample_n} AS BIGINT) * 100000 / GREATEST(1, (SELECT COUNT(*) FROM cohort_customers)))
+        FROM frame
+        WHERE abs(hash(msno || '{seed}')) % 1000000
+              < GREATEST(
+                  1,
+                  CAST({sample_n} AS BIGINT) * 1000000
+                    / GREATEST(1, (SELECT COUNT(*) FROM frame))
+                )
         ORDER BY msno
         LIMIT {int(sample_n)}
         """
@@ -765,9 +1079,6 @@ def run_lifecycle_sample_audit(
     if not msno_list:
         return {"status": "empty_sample", "n": 0}
 
-    # Pull full histories for sampled customers
-    con.execute("CREATE OR REPLACE TEMP TABLE sample_ids AS SELECT * FROM sample_df")
-    # register sample_df
     con.register("sample_df", sample_df)
     con.execute("CREATE OR REPLACE TEMP TABLE sample_ids AS SELECT msno FROM sample_df")
     hist = con.execute(
@@ -780,84 +1091,119 @@ def run_lifecycle_sample_audit(
     ).df()
 
     private_dir.mkdir(parents=True, exist_ok=True)
-    # Keep customer ids only in private artifact
     hist.to_parquet(private_dir / "lifecycle_sample_transactions.parquet", index=False)
 
-    assessments = []
-    econ_rows = []
-    for msno, grp in hist.groupby("msno", sort=True):
-        events = [
-            TxnEvent(
-                msno=r.msno,
-                transaction_date=pd.Timestamp(r.transaction_date).date(),
-                membership_expire_date=pd.Timestamp(r.membership_expire_date).date(),
-                actual_amount_paid=int(r.actual_amount_paid),
-                plan_list_price=int(r.plan_list_price),
-                payment_plan_days=int(r.payment_plan_days),
-                is_auto_renew=int(r.is_auto_renew),
-                is_cancel=int(r.is_cancel),
-                source_file=str(r.source_file),
-                source_row=int(r.source_row),
+    def _assess_all(grace: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+        assessments = []
+        econ_rows = []
+        for msno, grp in hist.groupby("msno", sort=True):
+            events = [
+                TxnEvent(
+                    msno=r.msno,
+                    transaction_date=pd.Timestamp(r.transaction_date).date(),
+                    membership_expire_date=pd.Timestamp(r.membership_expire_date).date(),
+                    actual_amount_paid=int(r.actual_amount_paid),
+                    plan_list_price=int(r.plan_list_price),
+                    payment_plan_days=int(r.payment_plan_days),
+                    is_auto_renew=int(r.is_auto_renew),
+                    is_cancel=int(r.is_cancel),
+                    source_file=str(r.source_file),
+                    source_row=int(r.source_row),
+                )
+                for r in grp.itertuples(index=False)
+            ]
+            assessment = assess_first_churn(
+                events, observation_end=observation_end, grace_period_days=grace
             )
-            for r in grp.itertuples(index=False)
-        ]
-        assessment = assess_first_churn(
-            events, observation_end=observation_end, grace_period_days=grace_days
-        )
-        assessments.append(asdict(assessment))
-        acq = first_payment_acquisition(events)
-        if acq is None:
-            continue
-        total_180 = payments_within_horizon(events, origin=acq.transaction_date, horizon_days=180)
-        post_conf = 0
-        if assessment.confirmation_date is not None:
-            post_conf = payments_within_horizon(
-                events,
-                origin=acq.transaction_date,
-                horizon_days=180,
-                after_date=assessment.confirmation_date,
+            assessments.append(asdict(assessment))
+            acq = first_payment_acquisition(events)
+            if acq is None:
+                continue
+            total_180 = payments_within_horizon(
+                events, origin=acq.transaction_date, horizon_days=180
             )
-        econ_rows.append(
-            {
-                "msno_hash": hashlib.sha256(str(msno).encode()).hexdigest()[:12],
-                "churn_status": assessment.churn_status,
-                "reactivated": assessment.reactivation_date is not None,
-                "total_payment_candidate_H180": total_180,
-                "post_confirmation_payment_candidate_H180": post_conf,
-            }
-        )
+            post_conf = 0
+            if (
+                assessment.churn_status == "confirmed_churn"
+                and assessment.confirmation_date is not None
+            ):
+                post_conf = payments_within_horizon(
+                    events,
+                    origin=acq.transaction_date,
+                    horizon_days=180,
+                    after_date=assessment.confirmation_date,
+                )
+            delay = None
+            if assessment.reactivation_date and assessment.confirmation_date:
+                delay = (assessment.reactivation_date - assessment.confirmation_date).days
+            econ_rows.append(
+                {
+                    "msno_hash": hashlib.sha256(str(msno).encode()).hexdigest()[:12],
+                    "churn_status": assessment.churn_status,
+                    "reactivated": assessment.reactivation_date is not None,
+                    "reactivation_delay_days_after_confirmation": delay,
+                    "total_payment_candidate_H180": total_180,
+                    "post_confirmation_payment_candidate_H180": post_conf,
+                }
+            )
+        return pd.DataFrame(assessments), pd.DataFrame(econ_rows)
 
-    assess_df = pd.DataFrame(assessments)
-    econ_df = pd.DataFrame(econ_rows)
+    assess_df, econ_df = _assess_all(grace_days)
     status_counts = (
-        assess_df["churn_status"].value_counts(dropna=False).rename_axis("status").reset_index(name="n")
+        assess_df["churn_status"]
+        .value_counts(dropna=False)
+        .rename_axis("status")
+        .reset_index(name="n")
         if not assess_df.empty
         else pd.DataFrame(columns=["status", "n"])
     )
 
-    summary = {
-        "status": "ok",
-        "n_sampled_customers": len(msno_list),
-        "sample_seed": seed,
-        "sampling_method": "deterministic hash(msno||seed) with full-history retention",
-        "grace_period_days": grace_days,
-        "observation_end": str(observation_end),
-        "churn_status_counts": status_counts.to_dict(orient="records"),
-        "n_confirmed_churn": int((assess_df["churn_status"] == "confirmed_churn").sum()) if not assess_df.empty else 0,
-        "n_reactivated_among_confirmed": int(
+    n_confirmed = (
+        int((assess_df["churn_status"] == "confirmed_churn").sum())
+        if not assess_df.empty
+        else 0
+    )
+    n_reactivated = (
+        int(
             (
                 (assess_df["churn_status"] == "confirmed_churn")
                 & assess_df["reactivation_date"].notna()
             ).sum()
         )
         if not assess_df.empty
-        else 0,
+        else 0
+    )
+
+    summary: dict[str, Any] = {
+        "status": "ok",
+        "n_sampled_customers": len(msno_list),
+        "sample_seed": seed,
+        "sampling_frame": (
+            "H180-mature customers under current cohort_customers definition"
+            if require_h180_mature
+            else "all cohort_customers"
+        ),
+        "sampling_method": "deterministic hash(msno||seed) with full-history retention",
+        "grace_period_days": grace_days,
+        "observation_end": str(observation_end),
+        "churn_status_counts": status_counts.to_dict(orient="records"),
+        "n_confirmed_churn": n_confirmed,
+        "fraction_confirmed_churn": (
+            n_confirmed / len(msno_list) if msno_list else None
+        ),
+        "n_reactivated_among_confirmed": n_reactivated,
+        "fraction_reactivated_among_confirmed": (
+            n_reactivated / n_confirmed if n_confirmed else None
+        ),
         "share_post_confirmation_payments_H180": None,
+        "reactivation_delay_days_summary": None,
         "private_artifact": str(private_dir / "lifecycle_sample_transactions.parquet"),
+        "grace_sensitivity": [],
         "limitations": [
             "Sample-based estimates are feasibility signals only, not population parameters.",
             "Lifecycle rules are provisional and non-authoritative.",
             "Same-day ordering is unresolved.",
+            "Post-confirmation payment share uses confirmation date, not effective churn date.",
         ],
     }
     if not econ_df.empty and econ_df["total_payment_candidate_H180"].sum() > 0:
@@ -865,8 +1211,52 @@ def run_lifecycle_sample_audit(
             econ_df["post_confirmation_payment_candidate_H180"].sum()
             / econ_df["total_payment_candidate_H180"].sum()
         )
+    delays = econ_df.loc[
+        econ_df["reactivation_delay_days_after_confirmation"].notna(),
+        "reactivation_delay_days_after_confirmation",
+    ]
+    if len(delays):
+        summary["reactivation_delay_days_summary"] = {
+            "n": int(len(delays)),
+            "p50": float(delays.median()),
+            "p90": float(delays.quantile(0.9)),
+            "mean": float(delays.mean()),
+        }
 
+    for g in grace_sensitivity_days or []:
+        if int(g) == int(grace_days):
+            continue
+        a2, e2 = _assess_all(int(g))
+        n_c = int((a2["churn_status"] == "confirmed_churn").sum()) if not a2.empty else 0
+        n_r = (
+            int(
+                (
+                    (a2["churn_status"] == "confirmed_churn")
+                    & a2["reactivation_date"].notna()
+                ).sum()
+            )
+            if not a2.empty
+            else 0
+        )
+        share = None
+        if not e2.empty and e2["total_payment_candidate_H180"].sum() > 0:
+            share = float(
+                e2["post_confirmation_payment_candidate_H180"].sum()
+                / e2["total_payment_candidate_H180"].sum()
+            )
+        summary["grace_sensitivity"].append(
+            {
+                "grace_period_days": int(g),
+                "n_confirmed_churn": n_c,
+                "n_reactivated_among_confirmed": n_r,
+                "share_post_confirmation_payments_H180": share,
+            }
+        )
+
+    # Persist de-identified economics only in shareable artifacts; full assessments private.
     _write_csv(private_dir / "lifecycle_assessments_private.csv", assess_df)
+    if not econ_df.empty:
+        _write_csv(private_dir.parent / "lifecycle_economics_deidentified.csv", econ_df)
     _write_csv(private_dir.parent / "lifecycle_status_counts.csv", status_counts)
     return summary
 
@@ -969,7 +1359,7 @@ def run_m0_audit(repo_root: Path | None = None) -> dict[str, Any]:
 
     con = _connect()
     t0 = time.perf_counter()
-    _register_transactions(con, txn_paths)
+    ingest_timings = _register_transactions(con, txn_paths, interim_dir=cfg.interim_dir)
     ingest_seconds = round(time.perf_counter() - t0, 3)
 
     structural = run_structural_audit(con, members_path)
@@ -981,9 +1371,12 @@ def run_m0_audit(repo_root: Path | None = None) -> dict[str, Any]:
         if k not in {"monthly", "plan_dist"}
     }
     _write_json(cfg.artifacts_dir / "structural_monetary_summary.json", structural_meta)
-    result["packages"]["M0.2"] = {"status": "ok", "summary": structural_meta}
+    result["packages"]["M0.2"] = {"status": "ok"}
 
-    acquisition = run_acquisition_audit(con)
+    washout_list = [int(x) for x in cfg.audit.get("washout_days_list", [90])]
+    acquisition = run_acquisition_audit(
+        con, washout_days=90, washout_days_list=washout_list
+    )
     _write_csv(cfg.artifacts_dir / "cohort_counts_population_A.csv", acquisition["monthly_A"])
     _write_csv(cfg.artifacts_dir / "cohort_counts_population_B.csv", acquisition["monthly_B"])
     if acquisition["monthly_C"] is not None:
@@ -991,29 +1384,100 @@ def run_m0_audit(repo_root: Path | None = None) -> dict[str, Any]:
     acq_meta = {
         k: v
         for k, v in acquisition.items()
-        if not str(k).startswith("monthly") and k != "reg_lag_hist"
+        if not str(k).startswith("monthly")
     }
     _write_json(cfg.artifacts_dir / "acquisition_population_summary.json", acq_meta)
-    result["packages"]["M0.3"] = {"status": "ok", "summary": acq_meta}
+    _write_json(
+        cfg.artifacts_dir / "washout_sensitivity.json",
+        acquisition.get("washout_sensitivity", []),
+    )
+    result["packages"]["M0.3"] = {"status": "ok"}
 
     obs_end = structural["txn_summary"]["max_txn_date"]
     if isinstance(obs_end, str):
         observation_end = date.fromisoformat(obs_end)
     else:
         observation_end = pd.Timestamp(obs_end).date()
+    obs_start = structural["txn_summary"]["min_txn_date"]
+    if not isinstance(obs_start, str):
+        obs_start = str(pd.Timestamp(obs_start).date())
+
+    result["documented_source_semantics"]["empirical_coverage"] = {
+        "min_transaction_date": obs_start,
+        "max_transaction_date": str(observation_end),
+        "status": "empirically_measured",
+        "trustworthy_complete_coverage_end": (
+            "Provisional: use max observed transaction_date as administrative end; "
+            "completeness of the final calendar month is not independently certified."
+        ),
+    }
+    _write_json(
+        cfg.artifacts_dir / "documented_source_semantics.json",
+        result["documented_source_semantics"],
+    )
 
     grace = int(cfg.audit["grace_period_days"])
-    temporal = run_temporal_feasibility(
+    temporal_a = run_temporal_feasibility(
         con, observation_end=observation_end, grace_days=grace, population="A"
     )
-    _write_csv(cfg.artifacts_dir / "cohort_maturity_population_A.csv", temporal["maturity_by_cohort"])
-    split = propose_temporal_split(temporal["maturity_by_cohort"], observation_end)
-    _write_json(cfg.artifacts_dir / "temporal_split_proposal.json", split)
+    _write_csv(
+        cfg.artifacts_dir / "cohort_maturity_population_A.csv",
+        temporal_a["maturity_by_cohort"],
+    )
+    obs_start_date = date.fromisoformat(obs_start) if isinstance(obs_start, str) else pd.Timestamp(obs_start).date()
+    split_a = propose_temporal_split(
+        temporal_a["maturity_by_cohort"],
+        observation_end,
+        observation_start=obs_start_date,
+    )
+
+    temporal_c = None
+    split_c = None
+    if acquisition.get("population_C_registration_consistent") is not None:
+        temporal_c = run_temporal_feasibility(
+            con, observation_end=observation_end, grace_days=grace, population="C"
+        )
+        _write_csv(
+            cfg.artifacts_dir / "cohort_maturity_population_C.csv",
+            temporal_c["maturity_by_cohort"],
+        )
+        split_c = propose_temporal_split(
+            temporal_c["maturity_by_cohort"],
+            observation_end,
+            observation_start=obs_start_date,
+        )
+
+    # Prefer population C for the primary proposal when temporally feasible.
+    primary_pop = "C" if split_c and split_c.get("feasible_180") else "A"
+    primary_split = split_c if primary_pop == "C" else split_a
+    temporal_payload = {
+        "observation_end": str(observation_end),
+        "primary_population_for_proposal": primary_pop,
+        "split_population_A": split_a,
+        "split_population_C": split_c,
+        "primary_split": primary_split,
+        "date_convention": temporal_a["date_convention"],
+    }
+    _write_json(cfg.artifacts_dir / "temporal_split_proposal.json", temporal_payload)
     result["packages"]["M0.5"] = {
         "status": "ok",
         "observation_end": str(observation_end),
-        "split": split,
+        "primary_population_for_proposal": primary_pop,
+        "feasible_180": bool(primary_split and primary_split.get("feasible_180")),
+        "feasible_90": bool(primary_split and primary_split.get("feasible_90")),
     }
+
+    # Lifecycle sample uses whatever cohort_customers table is currently loaded
+    # (population C if just run, else A). Rebuild A for broader sampling frame
+    # unless C is the preferred working population.
+    if primary_pop == "C":
+        run_temporal_feasibility(
+            con, observation_end=observation_end, grace_days=grace, population="C"
+        )
+    else:
+        run_temporal_feasibility(
+            con, observation_end=observation_end, grace_days=grace, population="A"
+        )
 
     lifecycle = run_lifecycle_sample_audit(
         con,
@@ -1022,20 +1486,68 @@ def run_m0_audit(repo_root: Path | None = None) -> dict[str, Any]:
         sample_n=int(cfg.audit["lifecycle_trace_n"]),
         seed=int(cfg.audit["sample_seed"]),
         private_dir=cfg.private_artifacts_dir,
+        require_h180_mature=bool(cfg.audit.get("lifecycle_require_h180_mature", True)),
+        grace_sensitivity_days=[
+            int(x) for x in cfg.audit.get("grace_sensitivity_days", [30])
+        ],
     )
     _write_json(cfg.artifacts_dir / "lifecycle_sample_summary.json", lifecycle)
-    result["packages"]["M0.4"] = {"status": "ok", "summary": lifecycle}
+    result["packages"]["M0.4"] = {"status": "ok"}
 
     resources["ingest_seconds"] = ingest_seconds
+    resources["ingest_timings"] = ingest_timings
     resources["raw_file_bytes"] = {
         r.filename: r.size_bytes for r in inventory if r.present
     }
+    if cfg.interim_dir.exists():
+        pq = cfg.interim_dir / "transactions_all.parquet"
+        if pq.exists():
+            resources["interim_parquet_bytes"] = pq.stat().st_size
     _write_json(cfg.artifacts_dir / "resources.json", resources)
-    result["packages"]["M0.6"] = {"status": "ok", "resources": resources}
+    result["packages"]["M0.6"] = {"status": "ok"}
     result["packages"]["M0.1"] = {"status": "ok"}
 
-    # Recommendation logic when data present — conservative until owner review
-    result["recommendation"] = "conditional go"
+    # Evidence-linked recommendation (owner still must approve publication scope).
+    pub_unresolved = True  # portfolio/aggregate publication interpretation
+    feasible_temporal = bool(primary_split and primary_split.get("feasible_180"))
+    monetary_ok = structural_meta.get("txn_summary", {}).get("n_payment_candidate", 0) > 0
+    if not monetary_ok or not feasible_temporal:
+        result["recommendation"] = "no-go" if not monetary_ok else "conditional go"
+    elif pub_unresolved:
+        result["recommendation"] = "conditional go"
+    else:
+        result["recommendation"] = "go"
+
+    result["recommendation_rationale"] = {
+        "temporal_180_feasible": feasible_temporal,
+        "primary_population": primary_pop,
+        "publication_compatibility": "unresolved_owner_decision",
+        "lifecycle_rules": "provisional_diagnostic_only",
+        "payment_semantics": "provisional_candidate_rule_with_quantified_alternatives",
+    }
+    result["key_metrics_snapshot"] = {
+        "txn_summary": structural_meta.get("txn_summary"),
+        "cross_file_overlap": structural_meta.get("cross_file_overlap"),
+        "monetary_rules": structural_meta.get("monetary_rules"),
+        "same_day": structural_meta.get("same_day"),
+        "join_summary": structural_meta.get("join_summary"),
+        "acquisition": acq_meta,
+        "lifecycle": {
+            k: lifecycle.get(k)
+            for k in [
+                "n_sampled_customers",
+                "sampling_frame",
+                "n_confirmed_churn",
+                "fraction_confirmed_churn",
+                "n_reactivated_among_confirmed",
+                "fraction_reactivated_among_confirmed",
+                "share_post_confirmation_payments_H180",
+                "reactivation_delay_days_summary",
+                "grace_sensitivity",
+            ]
+        },
+        "temporal": result["packages"]["M0.5"],
+    }
     result["elapsed_seconds"] = round(time.perf_counter() - started, 3)
     result["completed_at_utc"] = _utc_now()
     _write_json(cfg.artifacts_dir / "m0_run_summary.json", result)

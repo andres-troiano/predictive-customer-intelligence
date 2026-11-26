@@ -33,7 +33,10 @@
     "payment_candidate_rule": "actual_amount_paid_gt_0_and_not_cancel",
     "sample_seed": 42,
     "sample_n_customers": null,
-    "lifecycle_trace_n": 25
+    "lifecycle_trace_n": 3000,
+    "lifecycle_require_h180_mature": true,
+    "washout_days_list": [30, 60, 90, 180],
+    "grace_sensitivity_days": [30, 45]
   },
   "resources": {
     "duckdb_threads": null

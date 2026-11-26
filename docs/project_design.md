@@ -1,7 +1,7 @@
 # Predictive Customer Intelligence
 
 **Survival Analysis, Retention & Customer Lifetime Value Modeling**  
-**Status:** V1 design baseline; dataset-dependent decisions are provisional until M0 owner review.  
+**Status:** V1 design updated after M0 targeted review; KKBox is the selected dataset for local research (conditional go). External publication remains a separate gate.  
 **Scope:** Local, reproducible portfolio research project.
 
 ## 1. Purpose
@@ -12,7 +12,7 @@ Subscription businesses need to understand customer retention and monetization b
 
 The project follows **Understand → Model → Evaluate → Inform decisions**. V1 provides predictive evidence for business decisions; it does not claim to optimize growth, identify causal effects, or estimate profitability.
 
-The intended outcome is a self-contained, publishable Data Science project demonstrating statistical modeling, analytical data modeling, temporal evaluation, and business interpretation. It should remain useful even if no optional extension is implemented. Predictive performance is an empirical result, not a guaranteed outcome.
+The intended outcome is a self-contained Data Science project suitable for publication subject to dataset-use clearance demonstrating statistical modeling, analytical data modeling, temporal evaluation, and business interpretation. It should remain useful even if no optional extension is implemented. Predictive performance is an empirical result, not a guaranteed outcome.
 
 ## 2. Research questions
 
@@ -26,25 +26,25 @@ The intended outcome is a self-contained, publishable Data Science project demon
 
 ## 3. Predictive specification
 
-### 3.1 Provisional design
+### 3.1 Post-M0 design decisions
 
 | Dimension | V1 working specification |
 |---|---|
-| Data source | KKBox Churn Prediction Challenge: transactions and membership records; subject to M0 go/no-go |
-| Population | Newly paid customers identifiable within observed history; exact eligibility rules pending M0 |
+| Data source | KKBox Churn Prediction Challenge: `transactions.csv`, `transactions_v2.csv`, `members_v3.csv`; no listening logs |
+| Population | Population C: registration date within observed coverage, first observed eligible payment on or after registration; not proven true paid acquisition |
 | Prediction unit | Customer at a specified landmark |
 | Business analysis unit | Customer and monthly acquisition cohort |
-| Time origin | First identifiable paid subscription start, not necessarily registration date |
-| Economic horizon H | 180 days from time origin; 90 days is a fallback if temporal feasibility is insufficient |
+| Time origin | Date of first observed eligible payment, not registration date |
+| Economic horizon H | 180 days from time origin; H90 remains a contingency requiring owner approval |
 | Landmarks L | Days 30 and 60 from time origin |
-| Economic target | Cumulative recorded payments within the first H days, including reactivations |
-| Survival target | Time to first churn, with explicit censoring and ascertainment rules |
-| Candidate churn definition | No valid renewal within 30 days after expiration; confirm exact boundary and event timing in M0/M1 |
-| Features | Point-in-time transaction history and historically available membership attributes |
-| Evaluation | Chronological training, validation and held-out test; rolling cutoffs where feasible |
+| Economic target | Cumulative recorded eligible payments (NTD) within the first H days, including reactivations |
+| Survival target | Time to first effective churn; primary evaluation horizon H150 from acquisition, subject to M3 estimand specification |
+| Churn definition | No valid renewal within 30 days after expiration; effective event at expiration, confirmed after grace; exact boundaries frozen in M1 |
+| Features | Point-in-time transaction history and registration date only among membership attributes; exclude undated demographics and registration channel |
+| Evaluation | One chronological train/validation/test protocol (Section 4.1), with March 2017 coverage sensitivity |
 | Principal use case | Early estimation of cohort monetary value |
 
-These parameters are working choices, not facts established by the data. M0 must document the evidence supporting them or propose a bounded alternative. Changes require owner review.
+These decisions follow the M0 report and targeted feasibility review. Exact event semantics, feature/label boundaries and data-quality rules remain M1 contracts; survival estimand details remain for M3. Changes to approved scope or the calendar require owner review.
 
 ### 3.2 Economic estimand
 
@@ -56,7 +56,7 @@ V_hat_i(H | L) = P_i(L) + E[P_i(H) - P_i(L) | F_i(L)]
 
 The model estimates the remaining payments, while the observed component is known. Adopt one explicit, non-overlapping convention for date boundaries, including the initial payment and same-day events, before constructing features and labels. Exact day/date semantics are an M1 contract informed by M0.
 
-Use recorded payments as a proxy for monetary value (in dataset-native currency units; confirm currency and semantics). Do not equate this quantity with recognized revenue, verified cash receipts, contribution margin, profit, or unrestricted lifetime value. The term **CLV** refers here to payment-based, restricted-horizon customer value. If the records cannot support a defensible monetary target, revise the target or dataset before proceeding.
+Use recorded payments as a proxy for monetary value (in NTD; eligibility contract below). Do not equate this quantity with recognized revenue, verified cash receipts, contribution margin, profit, or unrestricted lifetime value. The term **CLV** refers here to payment-based, restricted-horizon customer value. If the records cannot support a defensible monetary target, revise the target or dataset before proceeding.
 
 For cohort C, predicted mean value is the average of individual predicted total values over **all eligible original cohort members**. Also report aggregate total value where useful. Retain members who have already churned at a landmark; filtering to active members would change the estimand and bias cohort comparisons. Their future payment targets may be nonzero due to reactivation.
 
@@ -70,11 +70,25 @@ Keep three concepts separate:
 - Subscription entitlement: periods during which the service appears to be valid based on recorded expiration and transaction history.
 - Subscription episodes: continuity under a specified churn/grace-period definition, which may include short gaps in entitlement.
 
-Maintain distinct concepts for registration, first observed paid subscription and true paid acquisition. A washout interval can mitigate incomplete history but cannot prove true acquisition. If new paid customers are not defensibly identifiable, consider newly observed subscription episodes and revise the business question explicitly.
+Maintain distinct concepts for registration, first observed paid subscription and true paid acquisition. Population C reduces historical-entry ambiguity but does not prove true acquisition or represent all KKBox customers. Establish the first eligible payment across the full available history before testing registration eligibility; do not discard pre-registration payments to manufacture eligibility. An episode-based fallback requires owner approval.
 
 The lifecycle representation should distinguish active, grace-period, confirmed-churn and reactivated states. Separate the effective event date from the date the event becomes ascertainable: a churn defined retrospectively at expiration may be confirmed only after the grace period. A cancellation flag is not automatically a churn event. Same-day ordering, renewals, changes in plan, gaps and adjustments require explicit rules.
 
 For survival prediction, use an appropriate at-risk population and time origin (including landmark conditioning if relevant); do not treat customers with known prior first churn as still at risk of that first event. Cohort-level payment evaluation nevertheless retains those customers. Handle unresolved grace-period cases explicitly rather than using retrospective event knowledge at prediction time.
+
+### 3.3.1 Source and payment contract (M1.A)
+
+- Preserve immutable local source files and row provenance. Combine both transaction versions with `UNION ALL`; the later file includes earlier historical records. Do not assume a March-only append. Reconcile source counts and verify the absence of cross-file exact overlap on the pinned inputs.
+- Deduplicate exact original payloads within each source file, retaining provenance or a reproducible mapping to original rows. Preserve distinct same-day payloads for payments. Do not treat a deterministic row order as actual intra-day chronology.
+- Eligible payment: `actual_amount_paid > 0 AND is_cancel = 0` after deduplication. Exclude cancellations and zero amounts from payment sums but retain valid records for lifecycle reconstruction. Quarantine unexpected negative amounts for review rather than silently interpreting them as refunds.
+- Invalid expiration dates must not automatically invalidate monetary events; use separate lifecycle quality flags and explicit exclusion/quarantine rules. Payment candidates are a proxy, not verified cash receipts.
+- Population C requires a matched registration date in the observed coverage and first eligible payment on or after registration. Exclude missing or inconsistent registration from C with documented counts. Verify membership key uniqueness before joins.
+
+### 3.3.2 Survival and landmark contracts (M1.B/M1.C, M3)
+
+Separate effective event time, ascertainment time, administrative censoring and data-quality exclusions. Incomplete grace is not evidence of event-free survival through the end of the grace window; define the censoring time consistent with the effective-event estimand and the information cutoff. Do not use post-cutoff records to reconstruct a historical feature or risk-set membership.
+
+For the initial landmark survival comparison, restrict eligibility to customers observably active and in their first episode at the landmark. Exclude unresolved grace cases from this particular risk set using only contemporaneous information; do not remove them from monetary evaluation. Specify handling of ambiguous or invalid states and quantify exclusions. M3 must formalize the conditional estimand, time scale and censoring rules before fitting. H150 from acquisition (not 150 days after the landmark) allows a 30-day ascertainment window within H180; at L30/L60 the corresponding remaining horizons are 120/90 days. Any extension to H180 survival evaluation needs an explicit censoring-aware protocol.
 
 ### 3.4 Model families
 
@@ -86,22 +100,46 @@ Keep the initial comparison small:
 | Kaplan–Meier | Describe first-churn survival and provide a nonparametric reference |
 | One covariate-based survival model | Cox proportional hazards or discrete-time hazard, selected according to data and assumptions |
 | Direct payment regression | Predict remaining recorded payments at each landmark; a suitable simple supervised model, potentially LightGBM |
-| Structured payment model | Combine retention/renewal and monetization where defensible; compare on the same economic target as direct regression |
+| Structured payment model | Bounded first-episode renewal comparator for observably active first-episode customers on a 30-day plan at each landmark; compare with baseline and direct model on the same subset |
 
 A structured model is not assumed to outperform direct regression. Under a regular billing, no-reactivation simplification, expected payments may be expressed as a sum of survival/renewal probabilities times expected payment amounts at billing opportunities. Survival alone is not a payment probability: prepaid plans, variable billing cycles, changes of plan and reactivation break the simple constant-price formulation.
 
-A general period-based alternative separates the probability of a payment event from the expected total amount conditional on a payment event. The exact formulation and treatment of adjustments depend on M0. Quantify the economic significance of payments after first churn. A first-episode-only model must not be presented as total customer value without accounting for or explicitly documenting the missing component. If a defensible structured comparison is not feasible within V1, document why, keep survival and direct monetary modeling as separate complementary analyses, and obtain owner approval for the revised scope.
+Direct remaining-payment regression is the primary monetary model for all of Population C. Retain the structured model as a bounded scientific comparison, not a requirement to model all plan types or state transitions. Define its subset solely from information observable at each landmark; do not select customers by future renewals, plan changes or reactivation. Compare historical baseline, direct regression and structured predictions on identical eligible customers against the same total remaining-payment target at that landmark. Subsets can differ across landmarks; do not interpret changes in their composition as paired improvements. Report the full-population direct-model results separately.
+
+The structured model approximates renewal/payment opportunities given the observed monthly plan and first-episode survival; survival is not itself a payment probability. Explicitly specify how renewal opportunities, price and payment timing are approximated. Quantify omitted post-churn payments, plan changes and other specification errors using remaining-value denominators by landmark, and distinguish the first-episode estimand from total customer value. No explicit reactivation or future plan-transition model is required. If the bounded comparison is not defensible, document the evidence and obtain owner approval to omit it.
 
 ## 4. Evaluation principles
 
 - Chronological evaluation must simulate available knowledge at fit and prediction time. Training labels must be mature/ascertainable by the fitting date; features must be available by the prediction date. A temporal split on acquisition dates alone is insufficient.
 - For a fixed-horizon payment label, absence of later transactions means zero payments only when the observation window is demonstrably complete. Incomplete follow-up must not become a zero label. Survival analysis must account for right censoring, uncertain historical entry and delayed event ascertainment.
-- Establish a training/validation/test calendar before model comparison. Use validation for model selection, reserve held-out test for final assessment, and use at least two chronological evaluation cutoffs where feasible. Do not select models using final-test results.
+- Establish a training/validation/test calendar before model comparison. Use validation for model selection, reserve held-out test for final assessment, and use the single frozen chronological protocol below; additional folds are not required. Do not select models using final-test results.
 - Use the same eligible evaluation customers and cohorts for the 30- and 60-day comparison, and a common target and evaluation population across monetary models. Evaluate both total value and the remaining-payment component; reduced error in total value at later landmarks partly reflects having less left to predict.
 - Assess individual and aggregate performance separately; good individual ranking or average accuracy does not guarantee calibrated cohort estimates.
 - Evaluate uncertainty/calibration appropriate to the estimand and report limitations. Basic uncertainty assessment is desirable; advanced predictive intervals and Bayesian models are optional.
 
-Candidate metrics (final set to be frozen in the evaluation protocol):
+### 4.1 Frozen payment evaluation calendar
+
+Use inclusive acquisition date windows and a provisional administrative observation end of 2017-03-31. A payment label is mature only once the full H180 interval is observable. M1 must freeze the precise within-day boundary and availability convention before constructing features and labels.
+
+| Stage | Calendar |
+|---|---|
+| Initial training acquisitions | 2015-01-01 to 2015-04-30 |
+| Latest initial training label maturity | 2015-10-27 |
+| Initial model fit | 2015-11-01 |
+| Validation acquisitions | 2015-11-01 to 2015-12-31 |
+| Latest validation label maturity | 2016-06-28 |
+| Model selection and final refit | 2016-07-01 |
+| Final refit population | Initial training plus validation only |
+| Held-out test acquisitions | 2016-07-01 to 2016-09-30 |
+| Latest held-out payment label maturity | 2017-03-29 |
+
+Keep intervening acquisition windows unused in the primary protocol. Freeze model selection before final test evaluation. No overlapping customers across initial train, validation and test; final refit deliberately includes validation. All training/validation outcomes must be available at their respective fit/selection dates. All held-out predictions must occur after final refit. Use identical original held-out customers at L30 and L60 for full-population monetary comparisons. Recompute partition counts after final source normalization. Report per-cohort metrics and a prespecified July–August test sensitivity (excluding September) if March completeness is uncertain; do not choose the primary test based on scores. Diagnose final-month coverage during M1.
+
+Survival labels require their own as-of ascertainment and censoring contract. Payment maturity alone does not establish survival outcome maturity. H150 plus the 30-day grace interval fits the primary calendar; use the same calendar cutoffs, with the survival-specific risk set and explicit event/censoring rules. Do not require artificial multiple chronological folds.
+
+### 4.2 Candidate metrics
+
+Final set to be frozen in the evaluation protocol:
 
 | Level | Primary considerations / candidate metrics |
 |---|---|
@@ -119,7 +157,7 @@ Report the evaluation population, denominators, weighting, horizons and relevant
 - Dataset feasibility and usage restrictions; reproducible analytical data foundation with SQL/dbt and integrity tests.
 - Cohort analysis, lifecycle reconstruction and first-churn survival analysis.
 - Historical baseline, at least one covariate-based survival model and direct restricted-horizon CLV regression.
-- Structured CLV comparison if supported by the data; otherwise a justified, owner-approved scope adjustment.
+- Bounded monthly-plan structured CLV comparison as specified in Section 3.4; otherwise a justified, owner-approved scope adjustment.
 - Early prediction and temporal evaluation at individual and cohort levels; business interpretation and publication-ready documentation.
 
 ### Explicitly deferred
@@ -141,7 +179,13 @@ Budget is **16–23 hours of effective owner work**, including review and analys
 | M4 — CLV Modeling | Historical baseline, direct regression, structured comparison if feasible, early individual/cohort predictions under common protocol | Comparable monetary predictions, with relative strengths and limitations documented | 3–5 h |
 | M5 — Evaluation & Business Interpretation | Final benchmark, error/bias analysis, early-information assessment, economic interpretation and README | Reproducible, interpretable, publication-ready project without restricted data | 2–3 h |
 
-M0 precedes M1; M1 precedes M2 and predictive modeling. M3 supplies the survival component for structured CLV, while direct CLV regression can be developed independently after the data and evaluation contracts are settled. M5 consolidates the evidence. Do not begin a subsequent milestone before review of the current gate.
+M0 precedes M1; M1 precedes M2 and predictive modeling. M1 is staged for review without adding new milestones:
+
+- M1.A — Source normalization and payment events: ingestion, dbt staging, provenance, within-file deduplication, payment contract and Population C.
+- M1.B — Subscription lifecycle: entitlement, episodes, renewals, cancellation, churn, reactivation, ambiguity and censoring rules.
+- M1.C — Point-in-time analytical datasets: landmark features, labels, risk sets, cohorts, temporal partitions and leakage tests.
+
+Review each stage before starting the next. M3 supplies the survival component for structured CLV, while direct CLV regression can be developed independently after the data and evaluation contracts are settled. M5 consolidates the evidence. Do not begin a subsequent milestone before review of the current gate.
 
 ## 7. Architecture and tooling
 
@@ -205,7 +249,7 @@ docs/
   milestone_reports/
 ```
 
-This is a target layout, not a requirement to scaffold empty modules in M0. Use reusable, tested code for pipeline logic and notebooks for exploration and communication. Store configuration and reproducibility instructions alongside code. Keep original and customer-level derived data, local databases, caches, credentials and potentially restricted artifacts out of Git. Publish only outputs permitted by dataset terms; aggregate results also require license review.
+This is a target layout, not a requirement to scaffold empty modules in M0. Use reusable, tested code for pipeline logic and notebooks for exploration and communication. Store configuration and reproducibility instructions alongside code. Keep original and customer-level derived data, local databases, caches, credentials and potentially restricted artifacts out of Git. Apply a conservative publication policy to all repository content, including documentation, notebook outputs, dbt build artifacts, trained models and Git history. See Section 10.2.
 
 ## 8. Definition of done
 
@@ -226,17 +270,34 @@ The owner defines and approves methodological decisions with a technical collabo
 
 Do not commit or push. Do not proceed to a subsequent milestone or expand scope without owner approval. Do not add models or tools solely for portfolio breadth. Preserve the final test for assessment, avoid exhaustive EDA and unnecessary documentation, and revisit scope if a milestone becomes disproportionately expensive. Portfolio work must not displace job applications.
 
-## 10. Pending decisions at M0 entry
+## 10. M0 closure and remaining gates
 
-| Decision | Status |
+M0 supports a conditional go for local research. The historical M0 report and targeted review remain evidence for the decisions in this specification; they are not replacements for the final M1 contracts. Local implementation may proceed following owner approval of the relevant stage; this does not authorize external publication.
+
+### 10.1 Items carried into M1–M4
+
+| Decision / issue | Status |
 |---|---|
-| KKBox access and public portfolio compatibility | Unverified; hard gate for publication |
-| Source coverage, file overlap and actual resource cost | Unverified |
-| Payment event semantics and currency | Unverified |
-| Acquisition eligibility and historical completeness | Provisional |
-| 180-day horizon, 30/60-day landmarks, monthly cohorts | Provisional |
-| Churn event/confirmation boundaries and episode reconstruction | Candidate definition; requires audit |
-| Reactivation materiality and structured monetization approach | Open |
-| Specific survival model, regression estimator and final metric set | Deferred to M2–M4; evaluation contract must precede model comparison |
+| Dataset, Population C, payment contract, H180, L30/L60, monthly cohorts | Adopted as V1 design |
+| Source combination and membership feature policy | Adopted; verify on pinned source files |
+| Chronological payment protocol | Adopted; verify counts and coverage after normalization |
+| Lifecycle reconstruction and exact censoring/availability boundaries | M1.B/M1.C; explicitly resolve same-day ambiguity and invalid expiration handling |
+| Lifecycle sample discrepancies between M0 reports | Reconcile sample selection and logic before interpreting changes; no new standalone M0 audit required |
+| Reactivation economics | Recompute by landmark and observable state using final contracts, including remaining-payment denominators; observed frequencies are not censoring-adjusted probabilities |
+| Structured CLV | Bounded monthly-plan comparator; no multi-state expansion |
+| Survival model and estimand details, regression estimator, final metrics | M2–M4; freeze evaluation rules before model comparison |
+| External publication of empirical results | Pending clarification; hard gate for public release |
 
-See `m0_dataset_feasibility.md` for the bounded feasibility protocol. Do not treat public documentation as a substitute for empirical verification.
+### 10.2 Dataset use, Git and publication policy
+
+Official source: [KKBox competition rules](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/rules), Sections 7 and 8. The rules support educational/research use after acceptance and public sharing of original code subject to the applicable conditions. Redistribution of Competition Data is restricted. External publication of portfolio results and aggregate empirical findings has not been explicitly cleared for this project; seek clarification from Kaggle or the sponsor. Do not treat this document as a legal authorization.
+
+Until clarification:
+
+- Original code, dependency manifests/lockfiles, generic configuration, synthetic fixtures, methodology and reproduction instructions that contain no restricted data or uncleared empirical results are candidates for Git, subject to review and third-party rights. Public code licensing must comply with the competition terms; any code license must explicitly exclude the dataset.
+- Keep raw and processed data, customer identifiers (including hashed identifiers), row-level traces, labels, predictions, model inputs, local databases, trained model artifacts, and data-containing logs or notebook outputs local and untracked. Treat data-derived reports, aggregate tables, metrics and figures as pending review, including material embedded in Markdown. Do not rely on private remote repositories as authorization to transfer restricted content.
+- Use local processing; do not send restricted records to external model prompts, services or telemetry. Share only authorized, non-identifying material. Reproduction requires each user to obtain data separately through the official Kaggle process and accept the applicable rules.
+- Audit tracked, staged, untracked and ignored paths and existing history for restricted content before committing or publishing. Ignore generated outputs by default and allowlist only specifically reviewed files. `.gitignore` does not untrack existing files or remove history. Never stage, commit, push or rewrite history on the owner's behalf.
+- Publication remains a separate owner-reviewed gate, including any requested written clarification, code license and final review of all candidate release contents. A code-only release is possible in principle if its content and licensing comply, but the intended full empirical portfolio release remains pending.
+
+See `m0_dataset_feasibility.md` for the original protocol and the M0 milestone reports for historical evidence. Preserve those reports locally; they contain empirical findings subject to the publication gate.

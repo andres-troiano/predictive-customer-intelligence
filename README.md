@@ -2,9 +2,10 @@
 
 Survival analysis, retention, and restricted-horizon customer lifetime value modeling for subscription customers.
 
-**Status:** M0 — Dataset Feasibility in progress / pending owner data access.  
+**Status:** M0 — Dataset Feasibility complete; recommendation `conditional go` pending owner review.  
 **Design:** [`docs/project_design.md`](docs/project_design.md)  
-**M0 protocol:** [`docs/m0_dataset_feasibility.md`](docs/m0_dataset_feasibility.md)
+**M0 protocol:** [`docs/m0_dataset_feasibility.md`](docs/m0_dataset_feasibility.md)  
+**M0 report:** [`docs/milestone_reports/m0_report.md`](docs/milestone_reports/m0_report.md)
 
 ## Current milestone
 

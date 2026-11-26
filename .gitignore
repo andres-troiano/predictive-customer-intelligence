@@ -23,7 +23,7 @@ htmlcov/
 # uv / packaging
 uv.lock.bak
 
-# Data (raw, derived, local DBs)
+# Data (raw, interim, processed) and common data containers
 data/
 *.duckdb
 *.duckdb.wal
@@ -50,13 +50,31 @@ data/
 .DS_Store
 Thumbs.db
 
-# Potentially restricted / customer-level audit artifacts
-artifacts/m0/private/
-artifacts/m0/customer_traces/
-artifacts/m0/*.parquet
-artifacts/**/*.duckdb
-
 # IDE
 .idea/
 .vscode/
 *.swp
+
+# Generated research artifacts: ignore by default; allowlist only reviewed placeholders.
+# Empirical tables, metrics, figures and run summaries require publication clearance.
+# Un-ignore directories first so nested .gitkeep allowlisting can work.
+artifacts/**
+!artifacts/**/
+!artifacts/**/.gitkeep
+
+# Empirical / historical milestone reports with KKBox-derived findings: keep local
+# until publication clearance. Methodology specs live outside this directory.
+docs/milestone_reports/**
+!docs/milestone_reports/
+!docs/milestone_reports/.gitkeep
+
+# Owner-local governance notes (untracked by design)
+docs/local/
+
+# Notebooks with possible data-bearing outputs (add reviewed sources explicitly later)
+notebooks/**/*.ipynb
+*.ipynb_checkpoints/
+
+# Logs that may contain paths or restricted diagnostics
+*.log
+artifacts/**/private/
