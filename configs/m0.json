@@ -1,0 +1,41 @@
+{
+  "paths": {
+    "raw_dir": "data/raw/kkbox",
+    "interim_dir": "data/interim/m0",
+    "artifacts_dir": "artifacts/m0",
+    "private_artifacts_dir": "artifacts/m0/private"
+  },
+  "required_files": [
+    "transactions.csv",
+    "transactions_v2.csv",
+    "members_v3.csv"
+  ],
+  "optional_files": [
+    "members.csv",
+    "train.csv",
+    "train_v2.csv"
+  ],
+  "provenance": {
+    "competition_slug": "kkbox-churn-prediction-challenge",
+    "competition_url": "https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge",
+    "rules_url": "https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/rules",
+    "data_url": "https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/data",
+    "documented_observation_start": "2015-01-01",
+    "documented_observation_end": "2017-03-31",
+    "documented_transactions_v1_end": "2017-02-28",
+    "documented_transactions_v2_end": "2017-03-31",
+    "currency_documented": "NTD"
+  },
+  "audit": {
+    "grace_period_days": 30,
+    "landmarks_days": [30, 60],
+    "horizons_days": [90, 180],
+    "payment_candidate_rule": "actual_amount_paid_gt_0_and_not_cancel",
+    "sample_seed": 42,
+    "sample_n_customers": null,
+    "lifecycle_trace_n": 25
+  },
+  "resources": {
+    "duckdb_threads": null
+  }
+}

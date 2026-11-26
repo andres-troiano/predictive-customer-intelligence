@@ -1,0 +1,179 @@
+{
+  "started_at_utc": "2026-11-26T21:36:49Z",
+  "recommendation": "blocked",
+  "blocker": {
+    "type": "dataset_access",
+    "missing_required_files": [
+      "transactions.csv",
+      "transactions_v2.csv",
+      "members_v3.csv"
+    ],
+    "raw_dir": "/Users/andrestroiano/code/personal/predictive-customer-intelligence/data/raw/kkbox",
+    "owner_actions": [
+      "Sign in to Kaggle.",
+      "Open https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge and accept the competition rules.",
+      "Configure ~/.kaggle/kaggle.json (never commit).",
+      "Download and extract required files into data/raw/kkbox/ as described in README.md.",
+      "Re-run: uv run python scripts/run_m0_audit.py",
+      "Decide whether portfolio publication fits 'academic research and education' and how aggregates may be shared."
+    ],
+    "download_probe": "Unauthenticated Kaggle API download returned HTTP 401 Unauthorized."
+  },
+  "packages": {
+    "M0.1": {
+      "status": "blocked_pending_local_files"
+    },
+    "M0.2": {
+      "status": "not_executed"
+    },
+    "M0.3": {
+      "status": "not_executed"
+    },
+    "M0.4": {
+      "status": "not_executed"
+    },
+    "M0.5": {
+      "status": "not_executed"
+    },
+    "M0.6": {
+      "status": "ok"
+    }
+  },
+  "inventory": [
+    {
+      "filename": "transactions.csv",
+      "path": null,
+      "present": false,
+      "size_bytes": null,
+      "sha256_16": null,
+      "role": "transactions through documented 2017-02-28",
+      "required": true
+    },
+    {
+      "filename": "transactions_v2.csv",
+      "path": null,
+      "present": false,
+      "size_bytes": null,
+      "sha256_16": null,
+      "role": "transactions refreshed through documented 2017-03-31",
+      "required": true
+    },
+    {
+      "filename": "members_v3.csv",
+      "path": null,
+      "present": false,
+      "size_bytes": null,
+      "sha256_16": null,
+      "role": "membership attributes without expiration snapshot",
+      "required": true
+    },
+    {
+      "filename": "members.csv",
+      "path": null,
+      "present": false,
+      "size_bytes": null,
+      "sha256_16": null,
+      "role": "legacy members with undated expiration_date snapshot",
+      "required": false
+    },
+    {
+      "filename": "train.csv",
+      "path": null,
+      "present": false,
+      "size_bytes": null,
+      "sha256_16": null,
+      "role": "competition label cohort (not V1 target)",
+      "required": false
+    },
+    {
+      "filename": "train_v2.csv",
+      "path": null,
+      "present": false,
+      "size_bytes": null,
+      "sha256_16": null,
+      "role": "competition label cohort v2 (not V1 target)",
+      "required": false
+    }
+  ],
+  "licensing": {
+    "access_date_utc": "2026-11-26T21:36:49Z",
+    "rules_url": "https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/rules",
+    "data_url": "https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/data",
+    "license_label_on_data_page": "Subject to Competition Rules",
+    "verified_permissions": [
+      {
+        "clause": "Rules \u00a77.A Data Access and Use",
+        "text": "After acceptance of these Rules, you may access and use the Competition Data only for the purposes of the Competition, participation on Kaggle Website forums, academic research and education.",
+        "status": "verified"
+      },
+      {
+        "clause": "Rules \u00a78.B Public Code Sharing",
+        "text": "You are permitted to publicly share source or executable code developed in connection with or based upon the Competition Data, provided that such public sharing does not violate the intellectual property rights of any third party.",
+        "status": "verified"
+      }
+    ],
+    "verified_restrictions": [
+      {
+        "clause": "Rules \u00a77.B Data Security",
+        "text": "You agree not to transmit, duplicate, publish, redistribute or otherwise provide or make available the Data to any party not participating in the Competition.",
+        "status": "verified"
+      },
+      {
+        "clause": "Data page gate",
+        "text": "To see this data you need to agree to the competition rules. Please sign in or register to accept the rules.",
+        "status": "verified"
+      }
+    ],
+    "unresolved_interpretations": [
+      {
+        "topic": "portfolio_vs_academic_research",
+        "question": "Whether a public portfolio research project is covered by 'academic research and education' in \u00a77.A.",
+        "recommendation": "Owner legal/self-assessment before publication."
+      },
+      {
+        "topic": "aggregate_metrics_and_figures",
+        "question": "Whether publishing aggregate metrics/figures derived from the Competition Data is permitted, given redistribution prohibition on Data.",
+        "recommendation": "Treat aggregate publication as unresolved until owner decides."
+      }
+    ],
+    "overall_license_status": "restricted",
+    "notes": "Access requires Kaggle sign-in and explicit rule acceptance. Local auditing may proceed only after authorized download. Raw files and customer-level derivatives must remain local and git-ignored."
+  },
+  "resources": {
+    "measured_at_utc": "2026-11-26T21:36:49Z",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.11.14",
+    "cpu_count": 10,
+    "ram_bytes": 17179869184,
+    "ram_gb": 16.0,
+    "disk_total_bytes": 494384795648,
+    "disk_used_bytes": 243947274240,
+    "disk_free_bytes": 250437521408,
+    "disk_free_gb": 233.2,
+    "duckdb_version": "2.0.1",
+    "pandas_version": "3.1.1"
+  },
+  "documented_source_semantics": {
+    "required_files": [
+      "transactions.csv",
+      "transactions_v2.csv",
+      "members_v3.csv"
+    ],
+    "do_not_download_for_v1": [
+      "user_logs.csv",
+      "user_logs_v2.csv"
+    ],
+    "documented_coverage_hypothesis": {
+      "observation_start": "2015-01-01",
+      "observation_end": "2017-03-31",
+      "transactions_v1_end": "2017-02-28",
+      "transactions_v2_end": "2017-03-31",
+      "status": "documented_not_empirically_verified"
+    },
+    "file_combination_recommendation": "Use transactions.csv as the primary pre-March history and transactions_v2.csv for March 2017 coverage after validating overlap; do not assume safe concatenation. Prefer members_v3.csv over members.csv because expiration_date is an undated snapshot.",
+    "currency": "NTD",
+    "churn_definition_documented": "No new valid service subscription within 30 days after current membership expires. is_cancel is not equivalent to churn."
+  },
+  "elapsed_seconds": 0.01,
+  "completed_at_utc": "2026-11-26T21:36:49Z"
+}

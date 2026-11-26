@@ -1,0 +1,44 @@
+{
+  "access_date_utc": "2026-11-26T21:36:49Z",
+  "rules_url": "https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/rules",
+  "data_url": "https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/data",
+  "license_label_on_data_page": "Subject to Competition Rules",
+  "verified_permissions": [
+    {
+      "clause": "Rules \u00a77.A Data Access and Use",
+      "text": "After acceptance of these Rules, you may access and use the Competition Data only for the purposes of the Competition, participation on Kaggle Website forums, academic research and education.",
+      "status": "verified"
+    },
+    {
+      "clause": "Rules \u00a78.B Public Code Sharing",
+      "text": "You are permitted to publicly share source or executable code developed in connection with or based upon the Competition Data, provided that such public sharing does not violate the intellectual property rights of any third party.",
+      "status": "verified"
+    }
+  ],
+  "verified_restrictions": [
+    {
+      "clause": "Rules \u00a77.B Data Security",
+      "text": "You agree not to transmit, duplicate, publish, redistribute or otherwise provide or make available the Data to any party not participating in the Competition.",
+      "status": "verified"
+    },
+    {
+      "clause": "Data page gate",
+      "text": "To see this data you need to agree to the competition rules. Please sign in or register to accept the rules.",
+      "status": "verified"
+    }
+  ],
+  "unresolved_interpretations": [
+    {
+      "topic": "portfolio_vs_academic_research",
+      "question": "Whether a public portfolio research project is covered by 'academic research and education' in \u00a77.A.",
+      "recommendation": "Owner legal/self-assessment before publication."
+    },
+    {
+      "topic": "aggregate_metrics_and_figures",
+      "question": "Whether publishing aggregate metrics/figures derived from the Competition Data is permitted, given redistribution prohibition on Data.",
+      "recommendation": "Treat aggregate publication as unresolved until owner decides."
+    }
+  ],
+  "overall_license_status": "restricted",
+  "notes": "Access requires Kaggle sign-in and explicit rule acceptance. Local auditing may proceed only after authorized download. Raw files and customer-level derivatives must remain local and git-ignored."
+}

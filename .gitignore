@@ -1,0 +1,62 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.python-version
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+
+# uv / packaging
+uv.lock.bak
+
+# Data (raw, derived, local DBs)
+data/
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.csv
+*.csv.gz
+*.tsv
+*.tsv.gz
+*.7z
+*.zip
+*.tar
+*.tar.gz
+*.rar
+
+# Credentials and local secrets
+.kaggle/
+**/credentials*
+**/secrets*
+*.pem
+*.key
+
+# Caches and OS
+.cache/
+.DS_Store
+Thumbs.db
+
+# Potentially restricted / customer-level audit artifacts
+artifacts/m0/private/
+artifacts/m0/customer_traces/
+artifacts/m0/*.parquet
+artifacts/**/*.duckdb
+
+# IDE
+.idea/
+.vscode/
+*.swp
