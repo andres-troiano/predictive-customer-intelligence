@@ -2,12 +2,13 @@
 
 Survival analysis, retention, and restricted-horizon customer lifetime value modeling for subscription customers.
 
-**Status:** M1.A complete; awaiting owner review before M1.B.  
+**Status:** M1.B complete; awaiting owner review before M1.C.  
 **Design:** [`docs/project_design.md`](docs/project_design.md)  
 **M0 protocol:** [`docs/m0_dataset_feasibility.md`](docs/m0_dataset_feasibility.md)  
 **M0 report:** [`docs/milestone_reports/m0_report.md`](docs/milestone_reports/m0_report.md)  
 **M0 targeted review:** [`docs/milestone_reports/m0_targeted_review.md`](docs/milestone_reports/m0_targeted_review.md)  
-**M1.A report:** [`docs/milestone_reports/m1a_report.md`](docs/milestone_reports/m1a_report.md)
+**M1.A report:** [`docs/milestone_reports/m1a_report.md`](docs/milestone_reports/m1a_report.md)  
+**M1.B report:** [`docs/milestone_reports/m1b_report.md`](docs/milestone_reports/m1b_report.md)
 
 ## Dataset and Usage Policy
 
@@ -25,7 +26,7 @@ This project is not affiliated with or endorsed by KKBox or Kaggle.
 
 ## Current milestone
 
-M1.A builds the reproducible analytical foundation: source ingestion with provenance, within-file exact deduplication, recorded eligible payments (NTD), and Population C. See [`docs/milestone_reports/m1a_report.md`](docs/milestone_reports/m1a_report.md).
+M1.B reconstructs subscription entitlement, episodes, first churn, and reactivation on Population C, with prefix-invariant as-of semantics. See [`docs/milestone_reports/m1b_report.md`](docs/milestone_reports/m1b_report.md).
 
 Empirical diagnostics require locally available competition files obtained under accepted Kaggle rules. Raw data are not redistributed by this repository.
 
@@ -57,6 +58,15 @@ Expected uncompressed files after extraction:
 - `transactions.csv` — transactions through 2017-02-28 (documented)
 - `transactions_v2.csv` — additional/refreshed transactions through 2017-03-31 (documented; do not concatenate blindly)
 - `members_v3.csv` — membership attributes without `expiration_date`
+
+## Reproduce M1.B
+
+```bash
+uv run python scripts/run_m1a.py   # prerequisite analytical foundation
+uv run python scripts/run_m1b.py
+```
+
+Writes lifecycle tables under `data/interim/m1b/` (git-ignored) and aggregate diagnostics under `artifacts/m1b/`.
 
 ## Reproduce M1.A
 

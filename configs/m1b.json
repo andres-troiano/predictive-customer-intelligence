@@ -1,0 +1,33 @@
+{
+  "paths": {
+    "m1a_duckdb": "data/interim/m1a/m1a.duckdb",
+    "interim_dir": "data/interim/m1b",
+    "artifacts_dir": "artifacts/m1b",
+    "private_artifacts_dir": "artifacts/m1b/private",
+    "dbt_project_dir": "dbt",
+    "duckdb_path": "data/interim/m1b/m1b.duckdb"
+  },
+  "provenance": {
+    "documented_observation_start": "2015-01-01",
+    "documented_observation_end": "2017-03-31",
+    "currency_documented": "NTD"
+  },
+  "lifecycle": {
+    "grace_period_days": 30,
+    "primary_same_day_policy": "cancel_before_renew",
+    "sensitivity_same_day_policy": "renew_before_cancel",
+    "expire_valid_min": "2015-01-01",
+    "expire_valid_max": "2030-12-31",
+    "landmarks_days": [30, 60],
+    "horizon_days": 180
+  },
+  "m1a_invariants": {
+    "population_c_customers": 661238,
+    "sum_recorded_eligible_payments_ntd": 3368800029,
+    "n_deduplicated_transactions": 22975416
+  },
+  "resources": {
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "12GB"
+  }
+}

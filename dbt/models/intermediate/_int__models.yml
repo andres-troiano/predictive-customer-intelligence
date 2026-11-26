@@ -57,3 +57,22 @@ models:
       - name: first_eligible_payment_date
         tests:
           - not_null
+
+  - name: int_subscription_events
+    description: >
+      Deduplicated transactions normalized as subscription events for M1.B.
+      Carries entitlement validity flags; does not redefine M1.A payments.
+    columns:
+      - name: msno
+        tests:
+          - not_null
+      - name: transaction_date
+        tests:
+          - not_null
+      - name: event_class
+        tests:
+          - accepted_values:
+              values:
+                - cancel_adjustment
+                - paid_entitlement_update
+                - zero_payment_entitlement_update
