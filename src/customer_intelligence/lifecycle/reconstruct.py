@@ -68,6 +68,17 @@ class SubscriptionEvent:
             return False
         return True
 
+    @property
+    def can_initiate_episode(self) -> bool:
+        """Non-cancel entitlement-valid events may start/reactivate an episode.
+
+        Cancellations may only adjust an already-open episode; they must not
+        create a new episode or count as post-churn reactivation by themselves.
+        Expire-equals-transaction-date remains valid under inclusive calendar
+        dates (same-day entitlement only).
+        """
+        return self.entitlement_valid and self.is_cancel == 0
+
 
 @dataclass
 class EntitlementInterval:
@@ -111,11 +122,18 @@ class CustomerLifecycle:
     n_episodes: int
     first_episode_id: int | None
     first_paid_episode_id: int | None
+    acquisition_episode_id: int | None
+    acquisition_is_historical_episode_1: bool
     first_episode_status: EpisodeStatus | None
+    # Acquisition-anchored outcomes (paid-acquisition estimand)
     first_effective_churn_date: date | None
     first_confirmation_date: date | None
     first_reactivation_date: date | None
     had_pre_acquisition_entitlement: bool
+    acquisition_entitlement_established: bool
+    acquisition_anchor_unresolved: bool
+    n_ignored_invalid_events: int
+    n_orphan_cancel_events: int
     unresolved: bool
     unresolved_reason: str | None
     n_same_day_multi_event_days: int
@@ -230,11 +248,17 @@ def reconstruct_customer(
             n_episodes=0,
             first_episode_id=None,
             first_paid_episode_id=None,
+            acquisition_episode_id=None,
+            acquisition_is_historical_episode_1=False,
             first_episode_status=None,
             first_effective_churn_date=None,
             first_confirmation_date=None,
             first_reactivation_date=None,
             had_pre_acquisition_entitlement=False,
+            acquisition_entitlement_established=False,
+            acquisition_anchor_unresolved=True,
+            n_ignored_invalid_events=0,
+            n_orphan_cancel_events=0,
             unresolved=True,
             unresolved_reason="no_events",
             n_same_day_multi_event_days=0,
@@ -281,6 +305,9 @@ def reconstruct_customer(
     }
     had_pre_acq_entitlement = False
     unresolved_invalid = False
+    n_ignored_invalid_events = 0
+    n_orphan_cancel_events = 0
+    n_shorter_noncancel_ignored = 0
 
     def reset_counters() -> None:
         counters.update(
@@ -375,16 +402,17 @@ def reconstruct_customer(
 
     for e in ordered:
         if acquisition_date is not None and e.transaction_date < acquisition_date:
-            if e.entitlement_valid:
+            if e.entitlement_valid and e.is_cancel == 0:
                 had_pre_acq_entitlement = True
 
         if not e.entitlement_valid:
+            n_ignored_invalid_events += 1
             if in_episode:
                 counters["n_events"] += 1
                 counters["n_invalid_expire_events"] += 1
                 quality.append("invalid_expire_event")
             else:
-                unresolved_invalid = unresolved_invalid or True
+                unresolved_invalid = True
             continue
 
         assert e.membership_expire_date is not None
@@ -394,37 +422,44 @@ def reconstruct_customer(
             deadline = _grace_deadline(current_expire, grace_period_days)
             if e.transaction_date > deadline:
                 confirmation = deadline
-                if confirmation > effective_obs_end:
-                    # Event exists after what would be confirmation, but
-                    # confirmation itself is after information cutoff — treat
-                    # prior episode as incomplete at cutoff, and ignore that we
-                    # "saw" a later event only when as_of is None.
-                    if as_of is not None and confirmation > as_of:
-                        close_current(
-                            status="incomplete_grace_at_observation_end",
-                            effective_churn=None,
-                            confirmation=confirmation,
-                            reactivation=None,
-                        )
-                        # Do not start a new episode from a post-cutoff confirmation
-                        # path when as_of blocks ascertainment; still allow the
-                        # current event to start a new episode if it is on/before as_of.
+                if confirmation > effective_obs_end and as_of is not None and confirmation > as_of:
+                    close_current(
+                        status="incomplete_grace_at_observation_end",
+                        effective_churn=None,
+                        confirmation=confirmation,
+                        reactivation=None,
+                    )
+                    if e.can_initiate_episode:
                         start_episode(e)
-                        continue
-                    # Full observation: confirmation after admin end without a
-                    # later event would be incomplete; but we have a later event,
-                    # so confirmation is ascertainable from the gap itself.
-                close_current(
-                    status="confirmed_churn",
-                    effective_churn=current_expire,
-                    confirmation=confirmation,
-                    reactivation=e.transaction_date,
-                )
-                start_episode(e)
+                    elif e.is_cancel == 1:
+                        n_orphan_cancel_events += 1
+                    continue
+
+                # Reactivation requires an initiating (non-cancel) event.
+                if e.can_initiate_episode:
+                    close_current(
+                        status="confirmed_churn",
+                        effective_churn=current_expire,
+                        confirmation=confirmation,
+                        reactivation=e.transaction_date,
+                    )
+                    start_episode(e)
+                else:
+                    # Cancel-only after grace: confirm churn; do not reactivate.
+                    close_current(
+                        status="confirmed_churn",
+                        effective_churn=current_expire,
+                        confirmation=confirmation,
+                        reactivation=None,
+                    )
+                    n_orphan_cancel_events += 1
                 continue
 
         if not in_episode:
-            start_episode(e)
+            if e.can_initiate_episode:
+                start_episode(e)
+            elif e.is_cancel == 1:
+                n_orphan_cancel_events += 1
             continue
 
         # Same episode update.
@@ -442,7 +477,11 @@ def reconstruct_customer(
             if e.actual_amount_paid == 0:
                 counters["n_zero_payment_updates"] += 1
             # Non-cancel renewal/extension: take the later expiration.
+            # Shorter non-cancel expires do not shorten entitlement (project rule).
             assert current_expire is not None
+            if e.membership_expire_date < current_expire:
+                n_shorter_noncancel_ignored += 1
+                quality.append("shorter_noncancel_expire_ignored")
             current_expire = max(current_expire, e.membership_expire_date)
             _append_interval(e, is_cancel_adjustment=False)
 
@@ -504,17 +543,50 @@ def reconstruct_customer(
         if covering:
             first_paid_episode_id = covering[-1].episode_id
         else:
-            # Acquisition starts a brand-new episode recorded at/after acquisition.
             after = [ep for ep in episodes if ep.episode_start_date >= acquisition_date]
             if after:
                 first_paid_episode_id = after[0].episode_id
 
     first = episodes[0] if episodes else None
-    # Prefer the first paid episode for first-churn fields when acquisition known.
     first_paid = None
     if first_paid_episode_id is not None:
         first_paid = next(ep for ep in episodes if ep.episode_id == first_paid_episode_id)
     focus = first_paid or first
+
+    # Acquisition entitlement is established if a non-cancel valid event occurs
+    # on the acquisition date, or an open entitlement covers that date.
+    acquisition_entitlement_established = False
+    if acquisition_date is not None and first_paid is not None:
+        acq_day_init = any(
+            e.can_initiate_episode and e.transaction_date == acquisition_date
+            for e in ordered
+        )
+        covers_acq = (
+            first_paid.episode_start_date <= acquisition_date
+            and first_paid.last_expire_date is not None
+            and acquisition_date <= first_paid.last_expire_date
+        )
+        # Also allow acquisition during grace of the covering episode before churn.
+        in_grace_at_acq = False
+        if (
+            first_paid.last_expire_date is not None
+            and first_paid.episode_start_date <= acquisition_date
+            and acquisition_date > first_paid.last_expire_date
+        ):
+            in_grace_at_acq = acquisition_date <= _grace_deadline(
+                first_paid.last_expire_date, grace_period_days
+            )
+        acquisition_entitlement_established = bool(
+            acq_day_init or covers_acq or in_grace_at_acq
+        )
+
+    acquisition_anchor_unresolved = bool(
+        acquisition_date is not None
+        and (
+            first_paid_episode_id is None
+            or not acquisition_entitlement_established
+        )
+    )
 
     unresolved = False
     unresolved_reason = None
@@ -527,6 +599,21 @@ def reconstruct_customer(
     }:
         unresolved = True
         unresolved_reason = focus.status
+    elif acquisition_anchor_unresolved:
+        unresolved = True
+        unresolved_reason = "unresolved_acquisition_anchor"
+
+    # Acquisition-anchored churn/reactivation: from the paid acquisition episode only.
+    acq_eff = first_paid.effective_churn_date if first_paid else None
+    acq_conf = first_paid.confirmation_date if first_paid else None
+    acq_reac = first_paid.reactivation_date if first_paid else None
+    # Reactivation must be strictly after acquisition (and after confirmation).
+    if (
+        acq_reac is not None
+        and acquisition_date is not None
+        and acq_reac < acquisition_date
+    ):
+        acq_reac = None
 
     customer = CustomerLifecycle(
         msno=msno,
@@ -538,15 +625,25 @@ def reconstruct_customer(
         else len(episodes),
         first_episode_id=first.episode_id if first else None,
         first_paid_episode_id=first_paid_episode_id,
+        acquisition_episode_id=first_paid_episode_id,
+        acquisition_is_historical_episode_1=bool(
+            first_paid_episode_id is not None
+            and first is not None
+            and first_paid_episode_id == first.episode_id
+        ),
         first_episode_status=focus.status if focus else None,
-        first_effective_churn_date=focus.effective_churn_date if focus else None,
-        first_confirmation_date=focus.confirmation_date if focus else None,
-        first_reactivation_date=focus.reactivation_date if focus else None,
+        first_effective_churn_date=acq_eff,
+        first_confirmation_date=acq_conf,
+        first_reactivation_date=acq_reac,
         had_pre_acquisition_entitlement=had_pre_acq_entitlement,
+        acquisition_entitlement_established=acquisition_entitlement_established,
+        acquisition_anchor_unresolved=acquisition_anchor_unresolved,
+        n_ignored_invalid_events=n_ignored_invalid_events,
+        n_orphan_cancel_events=n_orphan_cancel_events,
         unresolved=unresolved,
         unresolved_reason=unresolved_reason,
         n_same_day_multi_event_days=n_same_day_multi,
-        ordering_sensitive_flag=False,  # filled by sensitivity pass
+        ordering_sensitive_flag=False,
     )
 
     landmark_states: dict[int, LandmarkState] | None = None
@@ -567,7 +664,10 @@ def reconstruct_customer(
                 store_intervals=False,
             )
             landmark_states[int(L)] = observable_state_at(
-                cut, as_of=cut_date, grace_period_days=grace_period_days
+                cut,
+                as_of=cut_date,
+                grace_period_days=grace_period_days,
+                acquisition_date=acquisition_date,
             )
 
     return ReconstructionResult(
@@ -586,40 +686,65 @@ def observable_state_at(
     *,
     as_of: date,
     grace_period_days: int = 30,
+    acquisition_date: date | None = None,
 ) -> LandmarkState:
-    """Derive observable lifecycle state at as_of from a cutoff-aware result.
+    """Derive acquisition-anchored observable state at as_of.
 
-    Expects `result` to have been produced with the same as_of (prefix replay).
+    Expects `result` produced with the same as_of (prefix replay). Historical
+    episodes before the paid-acquisition episode are ignored for post-acquisition
+    landmark labels so pre-acquisition reactivation is not miscounted.
     """
+    if result.customer.acquisition_anchor_unresolved:
+        return "unresolved"
     if not result.episodes:
         return "no_episode"
-    # Find episode that contains as_of under contemporaneous information.
-    for ep in result.episodes:
-        if ep.episode_start_date > as_of:
-            continue
-        if ep.status == "unresolved_invalid_expire":
-            return "unresolved"
-        last_expire = ep.last_expire_date
-        if last_expire is None:
-            return "unresolved"
-        if as_of <= last_expire:
-            return "active"
-        deadline = _grace_deadline(last_expire, grace_period_days)
-        if as_of <= deadline:
-            return "in_grace"
-        # Past confirmation under the information set.
-        if ep.reactivation_date is not None and ep.reactivation_date <= as_of:
+
+    acq = acquisition_date or result.customer.acquisition_date
+    acq_ep_id = result.customer.acquisition_episode_id
+    if acq is not None and as_of < acq:
+        return "pre_acquisition"
+    if acq_ep_id is None:
+        return "unresolved"
+
+    # Restrict to the acquisition episode and later episodes only.
+    relevant = [ep for ep in result.episodes if ep.episode_id >= acq_ep_id]
+    if not relevant:
+        return "unresolved"
+
+    # Prefer the latest relevant episode that has started by as_of.
+    started = [ep for ep in relevant if ep.episode_start_date <= as_of]
+    if not started:
+        return "no_episode"
+    ep = started[-1]
+
+    if ep.status == "unresolved_invalid_expire":
+        return "unresolved"
+    last_expire = ep.last_expire_date
+    if last_expire is None:
+        return "unresolved"
+    if as_of <= last_expire:
+        # In a later-than-acquisition episode => post-acquisition reactivated tenure.
+        if ep.episode_id > acq_ep_id:
             return "reactivated"
+        return "active"
+    deadline = _grace_deadline(last_expire, grace_period_days)
+    if as_of <= deadline:
+        if ep.episode_id > acq_ep_id:
+            return "reactivated"
+        return "in_grace"
+    # Past confirmation of this episode.
+    if ep.episode_id == acq_ep_id:
         if ep.status == "confirmed_churn" and ep.confirmation_date is not None:
             if ep.confirmation_date <= as_of:
+                # If a later episode already started, that branch was taken above.
                 return "confirmed_churned"
-        # Incomplete grace relative to cutoff.
         if ep.status == "incomplete_grace_at_observation_end":
             return "in_grace"
         if ep.status == "active_at_observation_end":
             return "active"
         return "confirmed_churned"
-    return "no_episode"
+    # Later episode already past its own expire+grace without further restart.
+    return "reactivated"
 
 
 def compare_ordering_sensitivity(

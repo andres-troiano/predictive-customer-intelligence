@@ -211,8 +211,11 @@ def run_reconstruction(cfg: M1BConfig) -> dict[str, Any]:
     customer_rows: list[dict[str, Any]] = []
     interval_batch: list[dict[str, Any]] = []
     interval_paths: list[Path] = []
-    sensitivity_changed = 0
     sensitivity_checked = 0
+    sensitivity_episode_changed = 0
+    sensitivity_acq_churn_changed = 0
+    sensitivity_l30_first_ep_active_changed = 0
+    sensitivity_monthly_eligible_changed = 0
     status_counter: Counter[str] = Counter()
     episodes_per_customer: Counter[int] = Counter()
     n_intervals = 0
@@ -227,28 +230,49 @@ def run_reconstruction(cfg: M1BConfig) -> dict[str, Any]:
         n_intervals += len(interval_batch)
         interval_batch = []
 
-    # Landmark / H180 diagnostics accumulators (aggregate only).
-    landmark_state = {
-        L: Counter() for L in cfg.landmarks_days
-    }
-    h180 = {
-        "n_customers": 0,
-        "n_confirmed_churn_within_h180": 0,
-        "n_reactivated_within_h180_among_confirmed": 0,
-        "n_reactivated_any_among_confirmed_h180": 0,
-        "sum_payments_h180": 0,
-        "sum_payments_after_effective_churn_h180": 0,
-        "sum_payments_after_confirmation_h180": 0,
+    # All-population landmark states (acquisition-anchored).
+    landmark_state_all = {L: Counter() for L in cfg.landmarks_days}
+
+    # Fixed-horizon mature cohorts.
+    # H180-mature: complete monetary follow-up through acq+180.
+    # H180+30-mature: complete grace ascertainment through acq+210.
+    mature = {
+        "n_h180_monetary": 0,
+        "n_h180_plus_grace": 0,
+        "n_eff_churn_through_h150_among_h180": 0,
+        "n_eff_churn_through_h180_among_h180_plus_grace": 0,
+        "n_confirmed_h150_among_h180": 0,
+        "n_react_within_h180_among_h150_confirmed": 0,
+        "sum_pay_h180_mature": 0,
+        "sum_post_eff_h180_mature": 0,
+        "sum_post_conf_h180_mature": 0,
         "remaining_after_L": {L: 0 for L in cfg.landmarks_days},
         "post_conf_remaining_after_L": {L: 0 for L in cfg.landmarks_days},
+        "landmark_state": {L: Counter() for L in cfg.landmarks_days},
         "landmark_remaining_by_state": {
             L: defaultdict(int) for L in cfg.landmarks_days
         },
+        "n_first_ep_active_L": {L: 0 for L in cfg.landmarks_days},
+        "n_monthly_plan_first_ep_active_L": {L: 0 for L in cfg.landmarks_days},
+    }
+    # Sensitivity remaining-value on H180-mature same-day subset.
+    sens_mature = {
+        "n": 0,
+        "remaining_primary": {L: 0 for L in cfg.landmarks_days},
+        "remaining_alt": {L: 0 for L in cfg.landmarks_days},
+        "post_conf_primary": {L: 0 for L in cfg.landmarks_days},
+        "post_conf_alt": {L: 0 for L in cfg.landmarks_days},
     }
 
     n_customers = 0
     n_unresolved = 0
     unresolved_reasons: Counter[str] = Counter()
+    n_pre_acq = 0
+    n_paid_not_first = 0
+    n_acq_anchor_unresolved = 0
+    n_with_ignored_invalid = 0
+    n_expire_eq_txn = 0
+    n_shorter_noncancel_customers = 0
 
     expire_min = cfg.expire_valid_min
     expire_max = cfg.expire_valid_max
@@ -256,11 +280,34 @@ def run_reconstruction(cfg: M1BConfig) -> dict[str, Any]:
     grace = cfg.grace_period_days
     horizon = cfg.horizon_days
 
+    def _episode_sig(episodes: list[Any]) -> list[tuple]:
+        return [
+            (
+                ep.episode_start_date,
+                ep.last_expire_date,
+                ep.effective_churn_date,
+                ep.confirmation_date,
+                ep.status,
+            )
+            for ep in episodes
+        ]
+
+    def _first_plan_days_on_acq(events: list[Any], acq: date) -> int | None:
+        days = [
+            e.payment_plan_days
+            for e in events
+            if e.is_payment_eligible and e.transaction_date == acq and e.entitlement_valid
+        ]
+        if not days:
+            return None
+        if len(set(days)) > 1:
+            return None  # ambiguous same-day first plan
+        return days[0]
+
     for msno, acq, events in _iter_population_c_events(
         src, expire_min=expire_min, expire_max=expire_max
     ):
         n_customers += 1
-        # Sensitivity only when same-day multi-events exist (bounded).
         day_counts: Counter[date] = Counter(e.transaction_date for e in events)
         has_same_day = any(c > 1 for c in day_counts.values())
         result = reconstruct_customer(
@@ -272,6 +319,7 @@ def run_reconstruction(cfg: M1BConfig) -> dict[str, Any]:
             landmark_offsets=cfg.landmarks_days,
             store_intervals=True,
         )
+        alt = None
         if has_same_day:
             sensitivity_checked += 1
             alt = reconstruct_customer(
@@ -280,35 +328,58 @@ def run_reconstruction(cfg: M1BConfig) -> dict[str, Any]:
                 grace_period_days=grace,
                 same_day_policy=SameDayPolicy.RENEW_BEFORE_CANCEL,
                 acquisition_date=acq,
+                landmark_offsets=cfg.landmarks_days,
                 store_intervals=False,
             )
-            changed = [
-                (
-                    ep.episode_start_date,
-                    ep.last_expire_date,
-                    ep.effective_churn_date,
-                    ep.confirmation_date,
-                    ep.status,
-                )
-                for ep in result.episodes
-            ] != [
-                (
-                    ep.episode_start_date,
-                    ep.last_expire_date,
-                    ep.effective_churn_date,
-                    ep.confirmation_date,
-                    ep.status,
-                )
-                for ep in alt.episodes
-            ]
-            if changed:
-                sensitivity_changed += 1
-            result.customer.ordering_sensitive_flag = changed
+            ep_changed = _episode_sig(result.episodes) != _episode_sig(alt.episodes)
+            churn_changed = (
+                result.customer.first_effective_churn_date
+                != alt.customer.first_effective_churn_date
+                or result.customer.first_confirmation_date
+                != alt.customer.first_confirmation_date
+            )
+            if ep_changed:
+                sensitivity_episode_changed += 1
+            if churn_changed:
+                sensitivity_acq_churn_changed += 1
+            result.customer.ordering_sensitive_flag = ep_changed or churn_changed
+
+            p30 = (result.landmark_states or {}).get(30)
+            a30 = (alt.landmark_states or {}).get(30)
+            if (p30 == "active") != (a30 == "active"):
+                sensitivity_l30_first_ep_active_changed += 1
+            plan_days = _first_plan_days_on_acq(events, acq)
+            p_elig = p30 == "active" and plan_days == 30
+            a_elig = a30 == "active" and plan_days == 30
+            if p_elig != a_elig:
+                sensitivity_monthly_eligible_changed += 1
 
         customer_rows.append(asdict(result.customer))
         if result.customer.unresolved:
             n_unresolved += 1
             unresolved_reasons[result.customer.unresolved_reason or "unknown"] += 1
+        if result.customer.had_pre_acquisition_entitlement:
+            n_pre_acq += 1
+        if (
+            result.customer.acquisition_episode_id is not None
+            and not result.customer.acquisition_is_historical_episode_1
+        ):
+            n_paid_not_first += 1
+        if result.customer.acquisition_anchor_unresolved:
+            n_acq_anchor_unresolved += 1
+        if result.customer.n_ignored_invalid_events > 0:
+            n_with_ignored_invalid += 1
+        if any(
+            e.entitlement_valid
+            and e.membership_expire_date == e.transaction_date
+            for e in events
+        ):
+            n_expire_eq_txn += 1
+        if any(
+            "shorter_noncancel_expire_ignored" in (ep.quality_flags or "")
+            for ep in result.episodes
+        ):
+            n_shorter_noncancel_customers += 1
 
         episodes_per_customer[result.customer.n_episodes] += 1
         for ep in result.episodes:
@@ -319,59 +390,106 @@ def run_reconstruction(cfg: M1BConfig) -> dict[str, Any]:
         if len(interval_batch) >= 100_000:
             flush_intervals()
 
-        # Payment sums within H180 from eligible payment events among `events`.
         h_end = acq + timedelta(days=horizon)
+        h150_end = acq + timedelta(days=150)
+        h210_end = acq + timedelta(days=horizon + grace)
         pays = [
             e
             for e in events
             if e.is_payment_eligible and acq <= e.transaction_date <= h_end
         ]
         sum_h = sum(e.actual_amount_paid for e in pays)
-        h180["n_customers"] += 1
-        h180["sum_payments_h180"] += sum_h
-
         eff = result.customer.first_effective_churn_date
         conf = result.customer.first_confirmation_date
         reac = result.customer.first_reactivation_date
-
-        confirmed_within = (
-            eff is not None and conf is not None and eff <= h_end and conf <= obs_end
-        )
-        if confirmed_within:
-            h180["n_confirmed_churn_within_h180"] += 1
-            if reac is not None and reac <= h_end:
-                h180["n_reactivated_within_h180_among_confirmed"] += 1
-            if reac is not None and reac <= obs_end:
-                h180["n_reactivated_any_among_confirmed_h180"] += 1
-            post_eff = sum(
-                e.actual_amount_paid for e in pays if e.transaction_date > eff
-            )
-            post_conf = sum(
-                e.actual_amount_paid for e in pays if e.transaction_date > conf
-            )
-            h180["sum_payments_after_effective_churn_h180"] += post_eff
-            h180["sum_payments_after_confirmation_h180"] += post_conf
+        plan_days = _first_plan_days_on_acq(events, acq)
 
         for L in cfg.landmarks_days:
             as_of = acq + timedelta(days=L)
             if as_of > obs_end:
-                landmark_state[L]["beyond_observation_end"] += 1
+                landmark_state_all[L]["beyond_observation_end"] += 1
                 continue
             state = (result.landmark_states or {}).get(int(L), "no_episode")
-            landmark_state[L][state] += 1
+            landmark_state_all[L][state] += 1
 
-            remaining = sum(
-                e.actual_amount_paid for e in pays if e.transaction_date > as_of
-            )
-            h180["remaining_after_L"][L] += remaining
-            h180["landmark_remaining_by_state"][L][state] += remaining
-            if conf is not None:
-                post_conf_rem = sum(
-                    e.actual_amount_paid
-                    for e in pays
-                    if e.transaction_date > as_of and e.transaction_date > conf
+        h180_mature = h_end <= obs_end
+        h180_grace_mature = h210_end <= obs_end
+        if h180_mature:
+            mature["n_h180_monetary"] += 1
+            mature["sum_pay_h180_mature"] += sum_h
+            # Among H180-mature, churn through H150 has complete grace ascertainment
+            # because acq+150+30 = acq+180 <= obs_end.
+            if (
+                eff is not None
+                and conf is not None
+                and eff <= h150_end
+                and conf <= obs_end
+                and not result.customer.acquisition_anchor_unresolved
+            ):
+                mature["n_eff_churn_through_h150_among_h180"] += 1
+                mature["n_confirmed_h150_among_h180"] += 1
+                if reac is not None and reac <= h_end:
+                    mature["n_react_within_h180_among_h150_confirmed"] += 1
+                mature["sum_post_eff_h180_mature"] += sum(
+                    e.actual_amount_paid for e in pays if e.transaction_date > eff
                 )
-                h180["post_conf_remaining_after_L"][L] += post_conf_rem
+                mature["sum_post_conf_h180_mature"] += sum(
+                    e.actual_amount_paid for e in pays if e.transaction_date > conf
+                )
+
+            for L in cfg.landmarks_days:
+                as_of = acq + timedelta(days=L)
+                state = (result.landmark_states or {}).get(int(L), "no_episode")
+                mature["landmark_state"][L][state] += 1
+                if state == "active":
+                    mature["n_first_ep_active_L"][L] += 1
+                    if plan_days == 30:
+                        mature["n_monthly_plan_first_ep_active_L"][L] += 1
+                remaining = sum(
+                    e.actual_amount_paid for e in pays if e.transaction_date > as_of
+                )
+                mature["remaining_after_L"][L] += remaining
+                mature["landmark_remaining_by_state"][L][state] += remaining
+                if conf is not None:
+                    mature["post_conf_remaining_after_L"][L] += sum(
+                        e.actual_amount_paid
+                        for e in pays
+                        if e.transaction_date > as_of and e.transaction_date > conf
+                    )
+
+            if has_same_day and alt is not None:
+                sens_mature["n"] += 1
+                for L in cfg.landmarks_days:
+                    as_of = acq + timedelta(days=L)
+                    rem_p = sum(
+                        e.actual_amount_paid for e in pays if e.transaction_date > as_of
+                    )
+                    sens_mature["remaining_primary"][L] += rem_p
+                    sens_mature["remaining_alt"][L] += rem_p  # payments unchanged by order
+                    conf_a = alt.customer.first_confirmation_date
+                    if conf is not None:
+                        sens_mature["post_conf_primary"][L] += sum(
+                            e.actual_amount_paid
+                            for e in pays
+                            if e.transaction_date > as_of and e.transaction_date > conf
+                        )
+                    if conf_a is not None:
+                        sens_mature["post_conf_alt"][L] += sum(
+                            e.actual_amount_paid
+                            for e in pays
+                            if e.transaction_date > as_of and e.transaction_date > conf_a
+                        )
+
+        if h180_grace_mature:
+            mature["n_h180_plus_grace"] += 1
+            if (
+                eff is not None
+                and conf is not None
+                and eff <= h_end
+                and conf <= obs_end
+                and not result.customer.acquisition_anchor_unresolved
+            ):
+                mature["n_eff_churn_through_h180_among_h180_plus_grace"] += 1
 
     src.close()
     flush_intervals()
@@ -426,29 +544,167 @@ def run_reconstruction(cfg: M1BConfig) -> dict[str, Any]:
         )
     dst.close()
 
-    share_post_eff = (
-        h180["sum_payments_after_effective_churn_h180"] / h180["sum_payments_h180"]
-        if h180["sum_payments_h180"]
-        else None
-    )
-    share_post_conf = (
-        h180["sum_payments_after_confirmation_h180"] / h180["sum_payments_h180"]
-        if h180["sum_payments_h180"]
-        else None
-    )
+    def _share(num: float, den: float) -> float | None:
+        return (num / den) if den else None
 
-    landmark_remaining_share = {}
+    landmark_remaining_mature = {}
     for L in cfg.landmarks_days:
-        rem = h180["remaining_after_L"][L]
-        post = h180["post_conf_remaining_after_L"][L]
-        landmark_remaining_share[str(L)] = {
-            "aggregate_post_confirmation_over_remaining": (post / rem) if rem else None,
+        rem = mature["remaining_after_L"][L]
+        post = mature["post_conf_remaining_after_L"][L]
+        landmark_remaining_mature[str(L)] = {
+            "population": "H180-mature Population C",
+            "aggregate_post_confirmation_over_remaining": _share(post, rem),
             "remaining_total_ntd": rem,
             "post_confirmation_remaining_ntd": post,
             "remaining_by_observable_state": dict(
-                h180["landmark_remaining_by_state"][L]
+                mature["landmark_remaining_by_state"][L]
             ),
+            "n_first_episode_active": mature["n_first_ep_active_L"][L],
+            "n_monthly_plan_first_episode_active": mature[
+                "n_monthly_plan_first_ep_active_L"
+            ][L],
         }
+
+    fixed_horizon = {
+        "definitions": {
+            "h180_monetary_mature": "acquisition_date + 180 <= observation_end",
+            "h180_plus_grace_mature": "acquisition_date + 210 <= observation_end",
+            "effective_churn_through_h150": (
+                "acquisition-anchored effective_churn_date <= acq+150 with "
+                "confirmation <= observation_end (complete among H180-mature)"
+            ),
+            "effective_churn_through_h180": (
+                "acquisition-anchored effective_churn_date <= acq+180 with "
+                "confirmation <= observation_end among H180+30-mature"
+            ),
+            "reactivation_within_h180": (
+                "reactivation_date <= acq+180 among H150-confirmed churners "
+                "in the H180-mature cohort; observed frequency only"
+            ),
+            "monetary_boundary": (
+                "Inclusive calendar dates: payments with acq <= txn <= acq+180"
+            ),
+        },
+        "n_population_c": n_customers,
+        "n_h180_monetary_mature": mature["n_h180_monetary"],
+        "n_h180_plus_grace_mature": mature["n_h180_plus_grace"],
+        "first_effective_churn_through_h150_among_h180_mature": {
+            "n": mature["n_eff_churn_through_h150_among_h180"],
+            "denominator": mature["n_h180_monetary"],
+            "share": _share(
+                mature["n_eff_churn_through_h150_among_h180"],
+                mature["n_h180_monetary"],
+            ),
+        },
+        "first_effective_churn_through_h180_among_h180_plus_grace_mature": {
+            "n": mature["n_eff_churn_through_h180_among_h180_plus_grace"],
+            "denominator": mature["n_h180_plus_grace"],
+            "share": _share(
+                mature["n_eff_churn_through_h180_among_h180_plus_grace"],
+                mature["n_h180_plus_grace"],
+            ),
+        },
+        "reactivation_within_h180_among_h150_confirmed_in_h180_mature": {
+            "n": mature["n_react_within_h180_among_h150_confirmed"],
+            "denominator": mature["n_confirmed_h150_among_h180"],
+            "share": _share(
+                mature["n_react_within_h180_among_h150_confirmed"],
+                mature["n_confirmed_h150_among_h180"],
+            ),
+        },
+        "payment_shares_within_h180_among_h180_mature": {
+            "sum_recorded_eligible_payments_ntd": mature["sum_pay_h180_mature"],
+            "sum_post_effective_churn_ntd": mature["sum_post_eff_h180_mature"],
+            "sum_post_confirmation_ntd": mature["sum_post_conf_h180_mature"],
+            "share_post_effective": _share(
+                mature["sum_post_eff_h180_mature"], mature["sum_pay_h180_mature"]
+            ),
+            "share_post_confirmation": _share(
+                mature["sum_post_conf_h180_mature"], mature["sum_pay_h180_mature"]
+            ),
+            "note": (
+                "Post-churn payment shares use the H180-mature cohort total as "
+                "denominator; only customers with ascertained H150 churn "
+                "contribute to the numerator sums."
+            ),
+        },
+    }
+
+    same_day_sensitivity = {
+        "policy_primary": SameDayPolicy.CANCEL_BEFORE_RENEW.value,
+        "policy_alternative": SameDayPolicy.RENEW_BEFORE_CANCEL.value,
+        "n_customers_with_same_day_multi_events": sensitivity_checked,
+        "n_episode_signature_changed": sensitivity_episode_changed,
+        "n_acquisition_anchored_churn_date_changed": sensitivity_acq_churn_changed,
+        "n_l30_first_episode_active_eligibility_changed": (
+            sensitivity_l30_first_ep_active_changed
+        ),
+        "n_monthly_plan_structured_eligibility_changed": (
+            sensitivity_monthly_eligible_changed
+        ),
+        "share_episode_changed_among_same_day_multi": _share(
+            sensitivity_episode_changed, sensitivity_checked
+        ),
+        "h180_mature_same_day_remaining_value": {
+            "n_customers": sens_mature["n"],
+            "note": (
+                "Payment totals are ordering-invariant; post-confirmation "
+                "remaining can change when confirmation dates differ."
+            ),
+            "by_landmark": {
+                str(L): {
+                    "remaining_primary_ntd": sens_mature["remaining_primary"][L],
+                    "remaining_alternative_ntd": sens_mature["remaining_alt"][L],
+                    "post_conf_remaining_primary_ntd": sens_mature["post_conf_primary"][
+                        L
+                    ],
+                    "post_conf_remaining_alternative_ntd": sens_mature["post_conf_alt"][
+                        L
+                    ],
+                }
+                for L in cfg.landmarks_days
+            },
+        },
+    }
+
+    acquisition_anchor = {
+        "n_pre_acquisition_entitlement": n_pre_acq,
+        "n_acquisition_episode_not_historical_episode_1": n_paid_not_first,
+        "n_acquisition_anchor_unresolved": n_acq_anchor_unresolved,
+        "l30_reactivation_root_cause": (
+            "Prior M1.B landmark labels walked historical episodes and counted "
+            "pre-acquisition reactivation as L30 'reactivated'. Corrected labels "
+            "are acquisition-episode-anchored; post-acquisition reactivation "
+            "within L30 is impossible under inclusive 30-day grace."
+        ),
+    }
+
+    quality = {
+        "n_unresolved_customers_full_history": n_unresolved,
+        "unresolved_reasons": dict(unresolved_reasons),
+        "n_customers_with_ignored_invalid_expire_events": n_with_ignored_invalid,
+        "n_customers_with_expire_equals_transaction_date_event": n_expire_eq_txn,
+        "n_customers_with_shorter_noncancel_expire_ignored": n_shorter_noncancel_customers,
+        "expire_validity_bounds": {
+            "min": str(expire_min),
+            "max": str(expire_max),
+            "rationale": (
+                "Lower bound matches documented observation start. Upper bound "
+                "2030-12-31 excludes extreme future expires from entitlement "
+                "fabrication while retaining them as flagged invalid events; "
+                "monetary eligibility is unaffected."
+            ),
+        },
+        "unresolved_vs_landmark_note": (
+            "Full-history unresolved counts acquisition-anchor and "
+            "no-valid-entitlement failures. A landmark may still be unresolved "
+            "for a reconstructible customer if the as-of prefix cannot establish "
+            "acquisition entitlement yet, or conversely a customer may be fully "
+            "resolved in full history while a prior report's L30 unresolved "
+            "count reflected prefix edge cases under the old non-anchored state "
+            "walker."
+        ),
+    }
 
     summary = {
         "generated_at_utc": _utc_now(),
@@ -461,17 +717,9 @@ def run_reconstruction(cfg: M1BConfig) -> dict[str, Any]:
         "episodes_per_customer": {
             str(k): v for k, v in sorted(episodes_per_customer.items())
         },
-        "n_unresolved_customers": n_unresolved,
-        "unresolved_reasons": dict(unresolved_reasons),
-        "same_day_sensitivity": {
-            "policy_primary": SameDayPolicy.CANCEL_BEFORE_RENEW.value,
-            "policy_alternative": SameDayPolicy.RENEW_BEFORE_CANCEL.value,
-            "n_customers_with_same_day_multi_events": sensitivity_checked,
-            "n_customers_with_changed_episode_signature": sensitivity_changed,
-            "share_changed_among_same_day_multi": (
-                sensitivity_changed / sensitivity_checked if sensitivity_checked else 0.0
-            ),
-        },
+        "acquisition_anchor": acquisition_anchor,
+        "quality": quality,
+        "same_day_sensitivity": same_day_sensitivity,
         "first_episode_status_among_customers": dict(
             Counter(
                 r["first_episode_status"]
@@ -479,39 +727,14 @@ def run_reconstruction(cfg: M1BConfig) -> dict[str, Any]:
                 if r.get("first_episode_status") is not None
             )
         ),
-        "h180_diagnostics": {
-            "n_customers": h180["n_customers"],
-            "n_confirmed_first_churn_within_h180": h180[
-                "n_confirmed_churn_within_h180"
-            ],
-            "share_confirmed_first_churn_within_h180": (
-                h180["n_confirmed_churn_within_h180"] / h180["n_customers"]
-                if h180["n_customers"]
-                else None
-            ),
-            "reactivation_within_h180_among_confirmed": h180[
-                "n_reactivated_within_h180_among_confirmed"
-            ],
-            "share_reactivation_within_h180_among_confirmed": (
-                h180["n_reactivated_within_h180_among_confirmed"]
-                / h180["n_confirmed_churn_within_h180"]
-                if h180["n_confirmed_churn_within_h180"]
-                else None
-            ),
-            "reactivation_any_followup_among_confirmed_h180": h180[
-                "n_reactivated_any_among_confirmed_h180"
-            ],
-            "share_post_effective_churn_payments_h180": share_post_eff,
-            "share_post_confirmation_payments_h180": share_post_conf,
-            "ascertainment_note": (
-                "H180 payment maturity does not imply complete H180+grace churn "
-                "ascertainment for all customers."
-            ),
+        "fixed_horizon_diagnostics": fixed_horizon,
+        "landmark_observable_state_counts_all_population_c": {
+            str(L): dict(landmark_state_all[L]) for L in cfg.landmarks_days
         },
-        "landmark_observable_state_counts": {
-            str(L): dict(landmark_state[L]) for L in cfg.landmarks_days
+        "landmark_observable_state_counts_h180_mature": {
+            str(L): dict(mature["landmark_state"][L]) for L in cfg.landmarks_days
         },
-        "landmark_remaining_value": landmark_remaining_share,
+        "landmark_remaining_value_h180_mature": landmark_remaining_mature,
         "output_paths": {
             "duckdb": str(out_db),
             "customer_lifecycle_parquet": str(cust_path),
@@ -521,16 +744,25 @@ def run_reconstruction(cfg: M1BConfig) -> dict[str, Any]:
     }
     _write_json(cfg.artifacts_dir / "lifecycle_summary.json", summary)
     _write_json(
-        cfg.artifacts_dir / "same_day_sensitivity.json", summary["same_day_sensitivity"]
+        cfg.artifacts_dir / "same_day_sensitivity.json", same_day_sensitivity
     )
-    _write_json(cfg.artifacts_dir / "h180_diagnostics.json", summary["h180_diagnostics"])
+    _write_json(
+        cfg.artifacts_dir / "fixed_horizon_diagnostics.json", fixed_horizon
+    )
     _write_json(
         cfg.artifacts_dir / "landmark_diagnostics.json",
         {
-            "observable_state_counts": summary["landmark_observable_state_counts"],
-            "remaining_value": summary["landmark_remaining_value"],
+            "all_population_c": summary[
+                "landmark_observable_state_counts_all_population_c"
+            ],
+            "h180_mature": summary["landmark_observable_state_counts_h180_mature"],
+            "remaining_value_h180_mature": landmark_remaining_mature,
         },
     )
+    _write_json(
+        cfg.artifacts_dir / "acquisition_anchor_diagnostics.json", acquisition_anchor
+    )
+    _write_json(cfg.artifacts_dir / "quality_diagnostics.json", quality)
     return summary
 
 
@@ -548,8 +780,12 @@ def run_m1b(cfg: M1BConfig | None = None) -> dict[str, Any]:
         "reconstruction": {
             "n_population_c_customers": recon["n_population_c_customers"],
             "n_episodes": recon["n_episodes"],
+            "acquisition_anchor": recon["acquisition_anchor"],
             "same_day_sensitivity": recon["same_day_sensitivity"],
-            "h180_diagnostics": recon["h180_diagnostics"],
+            "fixed_horizon_diagnostics": recon["fixed_horizon_diagnostics"],
+            "landmark_h180_mature": recon[
+                "landmark_observable_state_counts_h180_mature"
+            ],
             "wall_seconds": recon["wall_seconds"],
         },
         "artifact_dir": str(cfg.artifacts_dir),
