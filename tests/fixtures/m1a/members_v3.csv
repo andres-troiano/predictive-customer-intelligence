@@ -1,0 +1,9 @@
+msno,city,bd,gender,registered_via,registration_init_time
+cust_a,1,30,male,7,20150101
+cust_b,5,22,female,9,20150301
+cust_c,1,40,,7,20150315
+cust_d,13,28,male,7,20150501
+cust_e,1,33,female,7,20150701
+cust_f,4,25,male,7,20150201
+cust_g,1,29,female,7,20151201
+cust_h,1,21,male,7,20160101

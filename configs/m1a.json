@@ -1,0 +1,59 @@
+{
+  "paths": {
+    "raw_dir": "data/raw/kkbox",
+    "interim_dir": "data/interim/m1a",
+    "artifacts_dir": "artifacts/m1a",
+    "private_artifacts_dir": "artifacts/m1a/private",
+    "dbt_project_dir": "dbt",
+    "duckdb_path": "data/interim/m1a/m1a.duckdb"
+  },
+  "required_files": [
+    "transactions.csv",
+    "transactions_v2.csv",
+    "members_v3.csv"
+  ],
+  "expected_source_identity": {
+    "transactions.csv": {
+      "sha256": "537c269140742fc74b28ba83941dff7b0ca00974dd48b80994948b8917adddef",
+      "size_bytes": 1729298376,
+      "expected_data_rows": 21547746
+    },
+    "transactions_v2.csv": {
+      "sha256": "1d3015e32ed1661e9cfe813a9779b1b33e9d1d0829f1203633440045d4c6ea36",
+      "size_bytes": 115394513,
+      "expected_data_rows": 1431009
+    },
+    "members_v3.csv": {
+      "sha256": "5bacf7d28ee97b7f017feca8650f84169cfcd97bad8995e81344c41e31989edd",
+      "size_bytes": 427921437,
+      "expected_data_rows": 6769473
+    }
+  },
+  "provenance": {
+    "competition_slug": "kkbox-churn-prediction-challenge",
+    "documented_observation_start": "2015-01-01",
+    "documented_observation_end": "2017-03-31",
+    "documented_transactions_v1_end": "2017-02-28",
+    "documented_transactions_v2_end": "2017-03-31",
+    "currency_documented": "NTD"
+  },
+  "contracts": {
+    "payment_eligibility": "actual_amount_paid > 0 AND is_cancel = 0",
+    "dedupe_scope": "exact_original_payload_within_source_file",
+    "population": "C",
+    "currency_label": "recorded eligible payments (NTD)"
+  },
+  "m0_reconciliation_targets": {
+    "n_raw_transaction_rows": 22978755,
+    "n_exact_duplicate_groups_within_file": 3222,
+    "n_exact_payload_overlap_v1_v2": 0,
+    "sum_payment_candidate_raw": 3369071981,
+    "sum_payment_candidate_after_within_file_dedupe": 3368800029,
+    "population_c_customers_m0_provisional": 661238,
+    "note": "M0 Population C used payment eligibility before within-file dedupe; M1.A applies eligibility after dedupe. Differences must be quantified, not forced to match."
+  },
+  "resources": {
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "12GB"
+  }
+}

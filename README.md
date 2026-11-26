@@ -2,11 +2,12 @@
 
 Survival analysis, retention, and restricted-horizon customer lifetime value modeling for subscription customers.
 
-**Status:** M0 complete; V1 development may proceed under owner stage approval.  
+**Status:** M1.A complete; awaiting owner review before M1.B.  
 **Design:** [`docs/project_design.md`](docs/project_design.md)  
 **M0 protocol:** [`docs/m0_dataset_feasibility.md`](docs/m0_dataset_feasibility.md)  
 **M0 report:** [`docs/milestone_reports/m0_report.md`](docs/milestone_reports/m0_report.md)  
-**M0 targeted review:** [`docs/milestone_reports/m0_targeted_review.md`](docs/milestone_reports/m0_targeted_review.md)
+**M0 targeted review:** [`docs/milestone_reports/m0_targeted_review.md`](docs/milestone_reports/m0_targeted_review.md)  
+**M1.A report:** [`docs/milestone_reports/m1a_report.md`](docs/milestone_reports/m1a_report.md)
 
 ## Dataset and Usage Policy
 
@@ -24,7 +25,7 @@ This project is not affiliated with or endorsed by KKBox or Kaggle.
 
 ## Current milestone
 
-M0 assessed whether the KKBox transactions and membership files can support the V1 design (early prediction at days 30/60, 180-day payment horizon, chronological evaluation). See the milestone reports for evidence and adopted decisions.
+M1.A builds the reproducible analytical foundation: source ingestion with provenance, within-file exact deduplication, recorded eligible payments (NTD), and Population C. See [`docs/milestone_reports/m1a_report.md`](docs/milestone_reports/m1a_report.md).
 
 Empirical diagnostics require locally available competition files obtained under accepted Kaggle rules. Raw data are not redistributed by this repository.
 
@@ -56,6 +57,14 @@ Expected uncompressed files after extraction:
 - `transactions.csv` — transactions through 2017-02-28 (documented)
 - `transactions_v2.csv` — additional/refreshed transactions through 2017-03-31 (documented; do not concatenate blindly)
 - `members_v3.csv` — membership attributes without `expiration_date`
+
+## Reproduce M1.A
+
+```bash
+uv run python scripts/run_m1a.py
+```
+
+Writes interim Parquet and DuckDB under `data/interim/m1a/` (git-ignored) and aggregate diagnostics under `artifacts/m1a/`. dbt project: `dbt/`.
 
 ## Reproduce M0 audit
 

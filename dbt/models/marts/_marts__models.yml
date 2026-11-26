@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: >
+      Population C customers: matched membership, registration within observed
+      coverage, and first eligible payment on or after registration. One row
+      per eligible customer with acquisition date and month.
+    columns:
+      - name: msno
+        description: Customer identifier.
+        tests:
+          - not_null
+          - unique
+      - name: acquisition_date
+        description: Date of first recorded eligible payment (time origin).
+        tests:
+          - not_null
+      - name: acquisition_month
+        description: Calendar month of acquisition_date.
+        tests:
+          - not_null
+      - name: registration_date
+        description: Membership registration_init_time used for eligibility.
+        tests:
+          - not_null
+      - name: population_id
+        tests:
+          - accepted_values:
+              values: ['population_c']
+      - name: first_payment_day_ambiguous
+        description: >
+          True when distinct eligible payment payloads share the acquisition
+          date; first plan is then left null.

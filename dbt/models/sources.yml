@@ -1,0 +1,33 @@
+version: 2
+
+sources:
+  - name: kkbox_raw
+    description: >
+      Local Parquet representations of pinned KKBox source files produced by
+      M1.A ingestion. Original CSVs remain immutable under data/raw/kkbox/.
+    meta:
+      owner: local
+      confidentiality: restricted
+    tables:
+      - name: transactions_raw
+        description: >
+          Combined transactions.csv and transactions_v2.csv via UNION ALL with
+          source_file and source_row_number provenance.
+        config:
+          external_location: "{{ env_var('M1A_TRANSACTIONS_PARQUET') }}"
+        columns:
+          - name: msno
+            description: Customer identifier (hashed).
+          - name: source_file
+            description: Originating CSV filename.
+          - name: source_row_number
+            description: 1-based row position within the source file after the header.
+      - name: members_raw
+        description: members_v3.csv with source provenance.
+        config:
+          external_location: "{{ env_var('M1A_MEMBERS_PARQUET') }}"
+        columns:
+          - name: msno
+            description: Customer identifier (hashed).
+          - name: registration_init_time
+            description: Raw YYYYMMDD integer registration date from source.

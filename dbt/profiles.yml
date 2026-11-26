@@ -1,0 +1,13 @@
+customer_intelligence:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('M1A_DUCKDB_PATH', '../data/interim/m1a/m1a.duckdb') }}"
+      threads: 4
+      settings:
+        memory_limit: 12GB
+    ci:
+      type: duckdb
+      path: "{{ env_var('M1A_DUCKDB_PATH') }}"
+      threads: 2

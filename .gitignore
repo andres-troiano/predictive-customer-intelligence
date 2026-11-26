@@ -23,8 +23,9 @@ htmlcov/
 # uv / packaging
 uv.lock.bak
 
-# Data (raw, interim, processed) and common data containers
-data/
+# Data (raw, interim, processed) at repo root only — do not ignore
+# src/customer_intelligence/data/ (Python package).
+/data/
 *.duckdb
 *.duckdb.wal
 *.parquet
@@ -37,6 +38,10 @@ data/
 *.tar
 *.tar.gz
 *.rar
+
+# Allowlist public synthetic fixtures used by tests
+!tests/fixtures/**/*.csv
+!tests/fixtures/**/*.tsv
 
 # Credentials and local secrets
 .kaggle/
@@ -75,3 +80,9 @@ notebooks/**/*.ipynb
 # Logs that may contain paths or restricted diagnostics
 *.log
 artifacts/**/private/
+
+# dbt build outputs and packages (generated)
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+dbt/package-lock.yml

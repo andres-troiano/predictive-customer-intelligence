@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: int_transactions_deduplicated
+    description: >
+      Exact-payload deduplicated transactions within each source_file.
+      Retains provenance (representative row + list of source_row_numbers).
+    columns:
+      - name: source_file
+        tests:
+          - not_null
+      - name: representative_source_row_number
+        tests:
+          - not_null
+      - name: duplicate_count
+        tests:
+          - not_null
+      - name: msno
+        tests:
+          - not_null
+
+  - name: int_payment_events
+    description: >
+      Recorded eligible payments (NTD) after within-file exact deduplication.
+      Eligibility: actual_amount_paid > 0 AND is_cancel = 0 with parseable
+      transaction_date. Not verified cash receipts.
+    columns:
+      - name: msno
+        tests:
+          - not_null
+      - name: transaction_date
+        tests:
+          - not_null
+      - name: actual_amount_paid
+        tests:
+          - not_null
+      - name: is_cancel
+        tests:
+          - accepted_values:
+              values: [0]
+      - name: recorded_eligible_payment_amount_ntd
+        tests:
+          - not_null
+
+  - name: int_negative_amount_quarantine
+    description: Unexpected negative amounts quarantined for review.
+
+  - name: int_customer_acquisition
+    description: >
+      First recorded eligible payment per customer across full history,
+      prior to Population C registration filters.
+    columns:
+      - name: msno
+        tests:
+          - not_null
+          - unique
+      - name: first_eligible_payment_date
+        tests:
+          - not_null

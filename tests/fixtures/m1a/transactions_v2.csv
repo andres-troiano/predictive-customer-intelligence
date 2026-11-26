@@ -1,0 +1,3 @@
+msno,payment_method_id,payment_plan_days,plan_list_price,actual_amount_paid,is_auto_renew,transaction_date,membership_expire_date,is_cancel
+cust_a,41,30,149,149,1,20170315,20170414,0
+cust_g,41,30,149,149,1,20160101,20160131,0

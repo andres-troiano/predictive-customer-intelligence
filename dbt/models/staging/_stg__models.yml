@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: stg_transactions
+    description: >
+      Normalized transaction foundation at source-row grain. Preserves original
+      payload fields, source provenance, and explicit data-quality flags.
+      Does not drop cancellations, zero amounts, or expire anomalies.
+    config:
+      contract:
+        enforced: false
+    columns:
+      - name: source_file
+        description: Originating CSV filename.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['transactions.csv', 'transactions_v2.csv']
+      - name: source_row_number
+        description: 1-based row number within source_file after the header.
+        tests:
+          - not_null
+      - name: msno
+        description: Customer identifier.
+        tests:
+          - not_null
+      - name: actual_amount_paid
+        description: Recorded amount in NTD (not verified cash).
+        tests:
+          - not_null
+      - name: is_cancel
+        description: Source cancellation flag (0/1).
+        tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1]
+      - name: transaction_date
+        description: Parsed transaction date; null when source value is unparseable.
+      - name: membership_expire_date
+        description: Parsed expiration date; anomalies flagged separately.
+      - name: is_payment_eligible_candidate
+        description: >
+          Provisional eligibility marker before deduplication
+          (amount > 0, not cancel, parseable transaction date).
+
+  - name: stg_members
+    description: >
+      Membership attributes from members_v3. registration_init_time is dated;
+      city/bd/gender/registered_via are undated snapshots.
+    columns:
+      - name: msno
+        description: Customer identifier; must be unique.
+        tests:
+          - not_null
+          - unique
+      - name: registration_init_time
+        description: Parsed registration date when parseable.
+      - name: registration_within_observed_coverage
+        description: True when registration falls in documented observation window.
