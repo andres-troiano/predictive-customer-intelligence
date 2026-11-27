@@ -180,9 +180,9 @@ def test_acquisition_anchored_survival_eligibility_and_grace_exclusion():
     assert l30["survival_risk_set_eligible"] is False
 
 
-def test_expire_exactly_on_landmark_excluded_and_quantified():
+def test_expire_exactly_on_landmark_included_inclusive_active():
     acq = date(2015, 3, 1)
-    # Expire exactly on L30.
+    # Expire exactly on L30 — inclusive-active risk set includes this customer.
     events = [_e("u", "2015-03-01", "2015-03-31", amount=149, plan_days=30, row=1)]
     rows = build_customer_landmark_records(
         msno="u", acquisition_date=acq, events=events, proto=PROTO
@@ -190,8 +190,15 @@ def test_expire_exactly_on_landmark_excluded_and_quantified():
     l30 = next(r for r in rows if r["landmark_days"] == 30)
     assert l30["landmark_date"] == date(2015, 3, 31)
     assert l30["landmark_lifecycle_state"] == "active"
-    assert l30["survival_risk_set_eligible"] is False
-    assert l30["excluded_expire_exactly_on_landmark"] is True
+    assert l30["survival_risk_set_eligible"] is True
+    assert l30["expire_equals_landmark"] is True
+    assert l30["excluded_expire_exactly_on_landmark"] is False
+    assert l30["structured_comparator_eligible"] is True
+    # Effective churn on landmark ⇒ calendar residual duration 0.
+    assert l30["effective_churn_event_indicator"] == 1
+    assert l30["effective_event_date"] == date(2015, 3, 31)
+    assert l30["observed_residual_duration_days"] == 0
+    assert l30["zero_calendar_duration_event"] is True
 
 
 def test_positive_survival_durations_and_confirmation():
@@ -216,13 +223,90 @@ def test_positive_survival_durations_and_confirmation():
     assert l30["confirmation_date"] > l30["effective_event_date"]
 
 
-def test_unconfirmed_effective_churn_not_labeled_event():
-    # observation_end 2017-03-31; ascertainment = 2017-03-01
-    # Need landmark < eff <= H150 and confirmation > ascertainment.
-    acq = date(2016, 9, 15)  # H150 end = 2017-02-12
-    # expire 2017-02-01 → confirm 2017-03-03 > 2017-03-01; active at L30 with expire > L30
+def test_ascertainment_event_confirmed_before_observation_cutoff():
+    """E=2017-02-27, confirm=2017-03-29, C=2017-03-31 → ascertainable (grace once)."""
+    C = date(2017, 3, 31)
+    assert PROTO.observation_cutoff() == C
+    assert PROTO.effective_event_cutoff() == date(2017, 3, 1)
+    acq = date(2016, 10, 1)  # H150 end = 2017-02-28; L30 = 2016-10-31
     events = [
-        _e("u", "2016-09-15", "2017-02-01", plan_days=140, amount=894, row=1),
+        _e("u", "2016-10-01", "2017-02-27", plan_days=150, amount=894, row=1),
+    ]
+    rows = build_customer_landmark_records(
+        msno="u", acquisition_date=acq, events=events, proto=PROTO
+    )
+    l30 = next(r for r in rows if r["landmark_days"] == 30)
+    assert l30["survival_risk_set_eligible"] is True
+    assert l30["effective_event_date"] == date(2017, 2, 27)
+    assert l30["confirmation_date"] == date(2017, 3, 29)
+    assert l30["confirmation_date"] <= C
+    assert l30["effective_churn_event_indicator"] == 1
+    assert l30["observation_cutoff_date"] == C
+    assert l30["effective_event_cutoff_date"] == date(2017, 3, 1)
+    assert l30["ascertainment_cutoff_date"] == C  # confirmation bound is C
+
+
+def test_ascertainment_event_on_effective_event_cutoff():
+    """E = C-30, confirmation exactly on C → ascertainable."""
+    C = date(2017, 3, 31)
+    E = date(2017, 3, 1)
+    acq = date(2016, 10, 10)  # H150 = 2017-03-09; L30 = 2016-11-09
+    events = [_e("u", "2016-10-10", "2017-03-01", plan_days=150, amount=894, row=1)]
+    rows = build_customer_landmark_records(
+        msno="u", acquisition_date=acq, events=events, proto=PROTO
+    )
+    l30 = next(r for r in rows if r["landmark_days"] == 30)
+    assert l30["effective_event_date"] == E
+    assert l30["confirmation_date"] == C
+    assert l30["effective_churn_event_indicator"] == 1
+    assert PROTO.confirmation_ascertainable(C, observation_cutoff=C) is True
+
+
+def test_ascertainment_insufficient_confirmation_followup():
+    """E after C-30 ⇒ confirmation after C → not a confirmed event."""
+    C = date(2017, 3, 31)
+    acq = date(2016, 10, 20)  # H150 = 2017-03-19; L30 = 2016-11-19
+    # E=2017-03-10 > 2017-03-01; conf=2017-04-09 > C
+    events = [_e("u", "2016-10-20", "2017-03-10", plan_days=150, amount=894, row=1)]
+    rows = build_customer_landmark_records(
+        msno="u", acquisition_date=acq, events=events, proto=PROTO
+    )
+    l30 = next(r for r in rows if r["landmark_days"] == 30)
+    assert l30["survival_risk_set_eligible"] is True
+    assert l30["unconfirmed_effective_churn_flag"] is True
+    assert l30["effective_churn_event_indicator"] != 1
+    assert l30["confirmation_date"] is None or l30["effective_churn_event_indicator"] == 0
+
+
+def test_ascertainment_at_historical_fitting_cutoff():
+    """At initial fit F=2015-11-01, confirmation must be <= F (not F-30)."""
+    F = date(2015, 11, 1)
+    assert PROTO.effective_event_cutoff(F) == date(2015, 10, 2)
+    # acq 2015-04-30 → H150=2015-09-27; choose E with F-30 < conf <= F.
+    acq = date(2015, 4, 30)
+    events = [
+        _e("u", "2015-04-30", "2015-06-15", row=1),
+        _e("u", "2015-06-15", "2015-09-15", plan_days=90, amount=500, row=2),
+    ]
+    # E=2015-09-15, conf=2015-10-15: <= F, > F-30. Double-grace would reject.
+    rows = build_customer_landmark_records(
+        msno="u", acquisition_date=acq, events=events, proto=PROTO
+    )
+    l30 = next(r for r in rows if r["landmark_days"] == 30)
+    assert l30["temporal_partition"] == "initial_train"
+    assert l30["effective_churn_event_indicator"] == 1
+    assert l30["confirmation_date"] == date(2015, 10, 15)
+    assert l30["confirmation_date"] <= F
+    assert l30["confirmation_date"] > PROTO.effective_event_cutoff(F)
+    assert l30["survival_label_available_at_initial_fit"] is True
+    assert l30["survival_label_available_at_selection"] is True
+
+
+def test_unconfirmed_effective_churn_not_labeled_event():
+    """Confirmation after observation cutoff C is not a confirmed event."""
+    acq = date(2016, 10, 20)
+    events = [
+        _e("u", "2016-10-20", "2017-03-10", plan_days=150, amount=894, row=1),
     ]
     rows = build_customer_landmark_records(
         msno="u", acquisition_date=acq, events=events, proto=PROTO

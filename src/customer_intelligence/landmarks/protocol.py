@@ -48,15 +48,52 @@ class FrozenProtocol:
     def monetary_mature(self, acquisition_date: date) -> bool:
         return self.h180_end(acquisition_date) <= self.observation_end
 
+    def observation_cutoff(self, as_of: date | None = None) -> date:
+        """Latest date through which outcomes may be observed (C)."""
+        return as_of if as_of is not None else self.observation_end
+
+    def effective_event_cutoff(self, observation_cutoff: date | None = None) -> date:
+        """Latest effective-event date ascertainable by observation_cutoff.
+
+        Under the 30-day confirmation contract, an effective event E is
+        ascertainable iff confirmation E+30 <= C, equivalently E <= C-30.
+        Do not require confirmation before C-30 (that would apply grace twice).
+        """
+        c = self.observation_cutoff(observation_cutoff)
+        return c - timedelta(days=self.grace_days)
+
     def admin_ascertainment_cutoff(self) -> date:
-        """Conservative boundary for confirmed effective-event ascertainment."""
-        return self.observation_end - timedelta(days=self.grace_days)
+        """Deprecated alias for effective_event_cutoff(observation_end).
+
+        Prefer observation_cutoff / effective_event_cutoff. Kept for callers that
+        previously used this name for the effective-event bound.
+        """
+        return self.effective_event_cutoff(self.observation_end)
 
     def monetary_label_available_at(self, acquisition_date: date, cutoff: date) -> bool:
         return self.h180_end(acquisition_date) <= cutoff
 
+    def confirmation_ascertainable(
+        self,
+        confirmation_date: date | None,
+        *,
+        observation_cutoff: date | None = None,
+    ) -> bool:
+        """True when confirmation is observed by C (not by C-30)."""
+        if confirmation_date is None:
+            return False
+        return confirmation_date <= self.observation_cutoff(observation_cutoff)
+
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        payload = asdict(self)
+        payload["observation_cutoff"] = self.observation_cutoff().isoformat()
+        payload["effective_event_cutoff"] = self.effective_event_cutoff().isoformat()
+        payload["ascertainment_note"] = (
+            "Confirmed event ascertainable iff confirmation_date <= observation_cutoff C; "
+            "equivalently effective_event_date <= C - grace_days. "
+            "Do not require confirmation_date <= C - grace_days."
+        )
+        return payload
 
 
 def frozen_protocol(

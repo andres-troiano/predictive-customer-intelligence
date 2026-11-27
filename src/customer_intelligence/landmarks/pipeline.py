@@ -199,12 +199,15 @@ CLV_LABEL_COLUMNS = [
 
 SURVIVAL_COLUMNS = [
     "survival_risk_set_eligible",
+    "expire_equals_landmark",
     "excluded_expire_exactly_on_landmark",
     "survival_origin_date",
     "observed_residual_duration_days",
     "effective_churn_event_indicator",
     "effective_event_date",
     "confirmation_date",
+    "observation_cutoff_date",
+    "effective_event_cutoff_date",
     "administrative_cutoff_date",
     "ascertainment_cutoff_date",
     "evaluation_horizon_end_date",
@@ -212,6 +215,8 @@ SURVIVAL_COLUMNS = [
     "outcome_quality",
     "unconfirmed_effective_churn_flag",
     "unresolved_outcome_history_flag",
+    "incomplete_grace_at_observation_end",
+    "zero_calendar_duration_event",
     "survival_label_available_at_initial_fit",
     "survival_label_available_at_selection",
 ]
@@ -265,7 +270,7 @@ def run_m1c(cfg: M1CConfig | None = None) -> dict[str, Any]:
             monetary_mature=0,
             survival_risk=0,
             structured=0,
-            expire_on_landmark=0,
+            expire_equals_landmark_in_risk_set=0,
             beyond_obs=0,
         )
         for L in cfg.landmarks_days
@@ -356,8 +361,8 @@ def run_m1c(cfg: M1CConfig | None = None) -> dict[str, Any]:
                 elig[L]["survival_risk"] += 1
             if r["structured_comparator_eligible"]:
                 elig[L]["structured"] += 1
-            if r["excluded_expire_exactly_on_landmark"]:
-                elig[L]["expire_on_landmark"] += 1
+            if r.get("expire_equals_landmark") and r["survival_risk_set_eligible"]:
+                elig[L]["expire_equals_landmark_in_risk_set"] += 1
             if r.get("monetary_reconciliation_ok") is False:
                 recon_money_fail += 1
             survival_outcome_quality[L][r.get("outcome_quality") or "na"] += 1
@@ -511,12 +516,25 @@ def run_m1c(cfg: M1CConfig | None = None) -> dict[str, Any]:
           AND remaining_payments_ntd IS NOT NULL
         """
     ).fetchone()[0]
-    integrity["nonpositive_survival_duration"] = out.execute(
+    integrity["negative_survival_duration"] = out.execute(
         """
         SELECT COUNT(*) FROM landmarks.fct_customer_landmarks
         WHERE survival_risk_set_eligible
           AND observed_residual_duration_days IS NOT NULL
-          AND observed_residual_duration_days <= 0
+          AND observed_residual_duration_days < 0
+        """
+    ).fetchone()[0]
+    integrity["zero_calendar_duration_events"] = out.execute(
+        """
+        SELECT COUNT(*) FROM landmarks.fct_customer_landmarks
+        WHERE zero_calendar_duration_event
+        """
+    ).fetchone()[0]
+    integrity["zero_calendar_duration_events_development"] = out.execute(
+        """
+        SELECT COUNT(*) FROM landmarks.fct_customer_landmarks
+        WHERE zero_calendar_duration_event
+          AND temporal_partition IN ('initial_train', 'validation')
         """
     ).fetchone()[0]
     integrity["partition_customer_overlap"] = out.execute(
@@ -652,19 +670,64 @@ def run_m1c(cfg: M1CConfig | None = None) -> dict[str, Any]:
             ],
         },
     )
+    # Development (train ∪ validation) survival ascertainment summary.
+    dev_surv = out.execute(
+        """
+        SELECT
+          landmark_days,
+          SUM(CASE WHEN survival_risk_set_eligible THEN 1 ELSE 0 END) AS n_risk,
+          SUM(CASE WHEN structured_comparator_eligible THEN 1 ELSE 0 END) AS n_structured,
+          SUM(CASE WHEN expire_equals_landmark AND survival_risk_set_eligible
+                   THEN 1 ELSE 0 END) AS n_expire_eq_landmark,
+          SUM(CASE WHEN zero_calendar_duration_event THEN 1 ELSE 0 END) AS n_zero_cal_event,
+          SUM(CASE WHEN outcome_quality = 'confirmed_event' THEN 1 ELSE 0 END) AS n_confirmed,
+          SUM(CASE WHEN outcome_quality = 'censored_event_free' THEN 1 ELSE 0 END) AS n_censored,
+          SUM(CASE WHEN outcome_quality = 'unconfirmed_effective_churn' THEN 1 ELSE 0 END)
+            AS n_unconfirmed_censored,
+          SUM(CASE WHEN outcome_quality LIKE 'excluded%' THEN 1 ELSE 0 END) AS n_excluded,
+          SUM(CASE WHEN outcome_quality = 'unresolved_or_incomplete_grace' THEN 1 ELSE 0 END)
+            AS n_unresolved
+        FROM landmarks.fct_customer_landmarks
+        WHERE temporal_partition IN ('initial_train', 'validation')
+        GROUP BY 1
+        ORDER BY 1
+        """
+    ).df()
+
     _write_json(
         cfg.artifacts_dir / "survival_risk_diagnostics.json",
         {
+            "ascertainment_contract": {
+                "observation_cutoff_C": proto.observation_cutoff().isoformat(),
+                "effective_event_cutoff": proto.effective_event_cutoff().isoformat(),
+                "rule": (
+                    "Confirmed event ascertainable iff confirmation_date <= C; "
+                    "equivalently effective_event_date <= C - 30. "
+                    "Prior M1.C build incorrectly required confirmation_date <= C - 30."
+                ),
+            },
             "eligibility_by_landmark": {
                 str(L): {
                     "survival_risk": elig[L]["survival_risk"],
-                    "expire_on_landmark_excluded": elig[L]["expire_on_landmark"],
+                    "expire_equals_landmark_in_risk_set": elig[L][
+                        "expire_equals_landmark_in_risk_set"
+                    ],
+                    "structured": elig[L]["structured"],
                 }
                 for L in cfg.landmarks_days
             },
             "outcome_quality_by_landmark": diagnostics[
                 "survival_outcome_quality_by_landmark"
             ],
+            "development_train_validation": dev_surv.to_dict(orient="records"),
+            "zero_calendar_duration_events": {
+                "all": integrity["zero_calendar_duration_events"],
+                "development": integrity["zero_calendar_duration_events_development"],
+                "note": (
+                    "Calendar residual duration 0 when effective churn falls on the "
+                    "landmark; M3 must use a consistent model-specific time encoding."
+                ),
+            },
         },
     )
     _write_json(

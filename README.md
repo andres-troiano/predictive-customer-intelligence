@@ -2,7 +2,7 @@
 
 Survival analysis, retention, and restricted-horizon customer lifetime value modeling for subscription customers.
 
-**Status:** M1.C complete; awaiting owner review for M1 closure.  
+**Status:** M1 closure corrections complete; awaiting owner approval to close M1.  
 **Design:** [`docs/project_design.md`](docs/project_design.md)  
 **Evaluation protocol:** [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md)  
 **M0 protocol:** [`docs/m0_dataset_feasibility.md`](docs/m0_dataset_feasibility.md)  
@@ -11,7 +11,8 @@ Survival analysis, retention, and restricted-horizon customer lifetime value mod
 **M1.A report:** [`docs/milestone_reports/m1a_report.md`](docs/milestone_reports/m1a_report.md)  
 **M1.B report:** [`docs/milestone_reports/m1b_report.md`](docs/milestone_reports/m1b_report.md)  
 **M1.B targeted review:** [`docs/milestone_reports/m1b_targeted_review.md`](docs/milestone_reports/m1b_targeted_review.md)  
-**M1.C report:** [`docs/milestone_reports/m1c_report.md`](docs/milestone_reports/m1c_report.md)
+**M1.C report:** [`docs/milestone_reports/m1c_report.md`](docs/milestone_reports/m1c_report.md)  
+**M1 closure note:** [`docs/milestone_reports/m1_closure_note.md`](docs/milestone_reports/m1_closure_note.md)
 
 ## Dataset and Usage Policy
 
@@ -29,7 +30,7 @@ This project is not affiliated with or endorsed by KKBox or Kaggle.
 
 ## Current milestone
 
-M1.C builds point-in-time L30/L60 landmark analytical datasets (CLV and survival marts, frozen temporal partitions, structured-comparator eligibility) on the corrected M1.B lifecycle foundation. See [`docs/milestone_reports/m1c_report.md`](docs/milestone_reports/m1c_report.md) and [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md).
+M1 landmark datasets are complete, with survival-boundary closure corrections (single-grace ascertainment; inclusive-active risk set). See [`docs/milestone_reports/m1_closure_note.md`](docs/milestone_reports/m1_closure_note.md), [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md), and the historical [`docs/milestone_reports/m1c_report.md`](docs/milestone_reports/m1c_report.md).
 
 Empirical diagnostics require locally available competition files obtained under accepted Kaggle rules. Raw data are not redistributed by this repository.
 
