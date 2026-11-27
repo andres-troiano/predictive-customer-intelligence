@@ -1,0 +1,55 @@
+{
+  "paths": {
+    "m1a_duckdb": "data/interim/m1a/m1a.duckdb",
+    "m1b_duckdb": "data/interim/m1b/m1b.duckdb",
+    "interim_dir": "data/interim/m1c",
+    "artifacts_dir": "artifacts/m1c",
+    "private_artifacts_dir": "artifacts/m1c/private",
+    "duckdb_path": "data/interim/m1c/m1c.duckdb",
+    "m1b_artifacts_dir": "artifacts/m1b"
+  },
+  "provenance": {
+    "documented_observation_start": "2015-01-01",
+    "documented_observation_end": "2017-03-31",
+    "currency_documented": "NTD",
+    "end_of_day_convention": "inclusive_calendar_dates"
+  },
+  "lifecycle": {
+    "grace_period_days": 30,
+    "primary_same_day_policy": "cancel_before_renew",
+    "sensitivity_same_day_policy": "renew_before_cancel",
+    "expire_valid_min": "2015-01-01",
+    "expire_valid_max": "2030-12-31",
+    "landmarks_days": [30, 60],
+    "horizon_days": 180,
+    "survival_horizon_days": 150
+  },
+  "temporal_protocol": {
+    "name": "h180_acquisition_cohort_calendar_v1",
+    "initial_train_acq_start": "2015-01-01",
+    "initial_train_acq_end": "2015-04-30",
+    "initial_fitting_date": "2015-11-01",
+    "validation_acq_start": "2015-11-01",
+    "validation_acq_end": "2015-12-31",
+    "selection_and_final_refit_date": "2016-07-01",
+    "held_out_acq_start": "2016-07-01",
+    "held_out_acq_end": "2016-09-30",
+    "administrative_observation_end": "2017-03-31",
+    "march_coverage_sensitivity_heldout_acq_end": "2016-08-31"
+  },
+  "m1a_invariants": {
+    "population_c_customers": 661238,
+    "sum_recorded_eligible_payments_ntd": 3368800029,
+    "n_deduplicated_transactions": 22975416
+  },
+  "m1b_invariants": {
+    "n_h180_monetary_mature": 514541,
+    "n_acquisition_anchor_unresolved": 1,
+    "l30_reactivated_all_pop_c": 0
+  },
+  "resources": {
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "12GB",
+    "parquet_flush_rows": 100000
+  }
+}

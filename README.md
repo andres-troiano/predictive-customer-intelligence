@@ -2,13 +2,16 @@
 
 Survival analysis, retention, and restricted-horizon customer lifetime value modeling for subscription customers.
 
-**Status:** M1.B complete; awaiting owner review before M1.C.  
+**Status:** M1.C complete; awaiting owner review for M1 closure.  
 **Design:** [`docs/project_design.md`](docs/project_design.md)  
+**Evaluation protocol:** [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md)  
 **M0 protocol:** [`docs/m0_dataset_feasibility.md`](docs/m0_dataset_feasibility.md)  
 **M0 report:** [`docs/milestone_reports/m0_report.md`](docs/milestone_reports/m0_report.md)  
 **M0 targeted review:** [`docs/milestone_reports/m0_targeted_review.md`](docs/milestone_reports/m0_targeted_review.md)  
 **M1.A report:** [`docs/milestone_reports/m1a_report.md`](docs/milestone_reports/m1a_report.md)  
-**M1.B report:** [`docs/milestone_reports/m1b_report.md`](docs/milestone_reports/m1b_report.md)
+**M1.B report:** [`docs/milestone_reports/m1b_report.md`](docs/milestone_reports/m1b_report.md)  
+**M1.B targeted review:** [`docs/milestone_reports/m1b_targeted_review.md`](docs/milestone_reports/m1b_targeted_review.md)  
+**M1.C report:** [`docs/milestone_reports/m1c_report.md`](docs/milestone_reports/m1c_report.md)
 
 ## Dataset and Usage Policy
 
@@ -26,7 +29,7 @@ This project is not affiliated with or endorsed by KKBox or Kaggle.
 
 ## Current milestone
 
-M1.B reconstructs subscription entitlement, episodes, first churn, and reactivation on Population C, with prefix-invariant as-of semantics. See [`docs/milestone_reports/m1b_report.md`](docs/milestone_reports/m1b_report.md).
+M1.C builds point-in-time L30/L60 landmark analytical datasets (CLV and survival marts, frozen temporal partitions, structured-comparator eligibility) on the corrected M1.B lifecycle foundation. See [`docs/milestone_reports/m1c_report.md`](docs/milestone_reports/m1c_report.md) and [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md).
 
 Empirical diagnostics require locally available competition files obtained under accepted Kaggle rules. Raw data are not redistributed by this repository.
 
@@ -58,6 +61,16 @@ Expected uncompressed files after extraction:
 - `transactions.csv` — transactions through 2017-02-28 (documented)
 - `transactions_v2.csv` — additional/refreshed transactions through 2017-03-31 (documented; do not concatenate blindly)
 - `members_v3.csv` — membership attributes without `expiration_date`
+
+## Reproduce M1.C
+
+```bash
+uv run python scripts/run_m1a.py   # prerequisite
+uv run python scripts/run_m1b.py   # prerequisite
+uv run python scripts/run_m1c.py
+```
+
+Writes landmark tables under `data/interim/m1c/` (git-ignored) and aggregate diagnostics under `artifacts/m1c/`.
 
 ## Reproduce M1.B
 
