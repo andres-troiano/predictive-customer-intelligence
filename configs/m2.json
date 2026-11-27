@@ -1,0 +1,41 @@
+{
+  "paths": {
+    "m1a_duckdb": "data/interim/m1a/m1a.duckdb",
+    "m1b_duckdb": "data/interim/m1b/m1b.duckdb",
+    "m1c_landmarks_glob": "data/interim/m1c/landmarks_part_*.parquet",
+    "m1b_lifecycle_parquet": "data/interim/m1b/int_customer_lifecycle.parquet",
+    "m1b_entitlement_parquet": "data/interim/m1b/int_entitlement_intervals.parquet",
+    "interim_dir": "data/interim/m2",
+    "artifacts_dir": "artifacts/m2",
+    "figures_dir": "artifacts/m2/figures",
+    "private_artifacts_dir": "artifacts/m2/private"
+  },
+  "provenance": {
+    "documented_observation_end": "2017-03-31",
+    "currency_documented": "NTD",
+    "end_of_day_convention": "inclusive_calendar_dates",
+    "reuses": ["M1.A payment contract", "M1.B acquisition-anchored lifecycle", "M1.C landmarks with closure corrections"]
+  },
+  "analysis": {
+    "development_partitions": ["initial_train", "validation"],
+    "held_out_partition": "held_out",
+    "grace_period_days": 30,
+    "horizon_days": 180,
+    "survival_horizon_days": 150,
+    "landmarks_days": [30, 60],
+    "cohort_age_grid_days": [0, 30, 60, 90, 120, 150, 180],
+    "initial_fitting_date": "2015-11-01",
+    "selection_date": "2016-07-01",
+    "km_confidence_level": 0.95,
+    "time_encoding": {
+      "landmark_km": "calendar_residual_days",
+      "zero_duration_policy": "retain_events_at_calendar_duration_0; KM step includes t=0",
+      "acquisition_km": "calendar_days_from_acquisition",
+      "reported_horizon": "H150 from acquisition (residual 120 at L30, 90 at L60)"
+    }
+  },
+  "resources": {
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "12GB"
+  }
+}

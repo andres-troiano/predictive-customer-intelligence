@@ -2,7 +2,7 @@
 
 Survival analysis, retention, and restricted-horizon customer lifetime value modeling for subscription customers.
 
-**Status:** M1 closure corrections complete; awaiting owner approval to close M1.  
+**Status:** M2 complete; awaiting owner review before M3.  
 **Design:** [`docs/project_design.md`](docs/project_design.md)  
 **Evaluation protocol:** [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md)  
 **M0 protocol:** [`docs/m0_dataset_feasibility.md`](docs/m0_dataset_feasibility.md)  
@@ -12,7 +12,8 @@ Survival analysis, retention, and restricted-horizon customer lifetime value mod
 **M1.B report:** [`docs/milestone_reports/m1b_report.md`](docs/milestone_reports/m1b_report.md)  
 **M1.B targeted review:** [`docs/milestone_reports/m1b_targeted_review.md`](docs/milestone_reports/m1b_targeted_review.md)  
 **M1.C report:** [`docs/milestone_reports/m1c_report.md`](docs/milestone_reports/m1c_report.md)  
-**M1 closure note:** [`docs/milestone_reports/m1_closure_note.md`](docs/milestone_reports/m1_closure_note.md)
+**M1 closure note:** [`docs/milestone_reports/m1_closure_note.md`](docs/milestone_reports/m1_closure_note.md)  
+**M2 report:** [`docs/milestone_reports/m2_report.md`](docs/milestone_reports/m2_report.md)
 
 ## Dataset and Usage Policy
 
@@ -30,7 +31,7 @@ This project is not affiliated with or endorsed by KKBox or Kaggle.
 
 ## Current milestone
 
-M1 landmark datasets are complete, with survival-boundary closure corrections (single-grace ascertainment; inclusive-active risk set). See [`docs/milestone_reports/m1_closure_note.md`](docs/milestone_reports/m1_closure_note.md), [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md), and the historical [`docs/milestone_reports/m1c_report.md`](docs/milestone_reports/m1c_report.md).
+M2 cohort and retention intelligence is complete on the approved M1 analytical foundation (development = initial train ∪ validation only; held-out reserved). See [`docs/milestone_reports/m2_report.md`](docs/milestone_reports/m2_report.md). M1 closure corrections remain in force: [`docs/milestone_reports/m1_closure_note.md`](docs/milestone_reports/m1_closure_note.md), [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md).
 
 Empirical diagnostics require locally available competition files obtained under accepted Kaggle rules. Raw data are not redistributed by this repository.
 
@@ -41,6 +42,17 @@ Requires Python ≥ 3.11 and [`uv`](https://docs.astral.sh/uv/).
 ```bash
 uv sync --extra dev
 ```
+
+## Reproduce M2
+
+```bash
+uv run python scripts/run_m1a.py   # prerequisite
+uv run python scripts/run_m1b.py   # prerequisite
+uv run python scripts/run_m1c.py   # prerequisite
+uv run python scripts/run_m2.py
+```
+
+Writes aggregate tables and figures under `artifacts/m2/` (git-ignored by default) and a local DuckDB under `data/interim/m2/` (unpublished).
 
 ## Data acquisition
 
