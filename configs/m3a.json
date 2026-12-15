@@ -1,0 +1,98 @@
+{
+  "paths": {
+    "m1c_landmarks_glob": "data/interim/m1c/landmarks_part_*.parquet",
+    "m1b_lifecycle_parquet": "data/interim/m1b/int_customer_lifecycle.parquet",
+    "interim_dir": "data/interim/m3a",
+    "artifacts_dir": "artifacts/m3a",
+    "figures_dir": "artifacts/m3a/figures",
+    "private_artifacts_dir": "artifacts/m3a/private"
+  },
+  "provenance": {
+    "documented_observation_end": "2017-03-31",
+    "reuses": [
+      "M1.C inclusive-active survival risk sets and landmark features",
+      "M1.B acquisition-anchored effective/confirmation dates",
+      "M1 closure single-grace ascertainment",
+      "M2 Kaplan-Meier estimator (daily extension)"
+    ]
+  },
+  "analysis": {
+    "grace_period_days": 30,
+    "survival_horizon_days": 150,
+    "landmarks": {
+      "30": {"residual_max_day": 120},
+      "60": {"residual_max_day": 90}
+    },
+    "partitions": {
+      "initial_train": {
+        "acquisition_start": "2015-01-01",
+        "acquisition_end": "2015-04-30",
+        "observation_cutoff": "2015-11-01",
+        "role": "fit_baseline_and_training_rows"
+      },
+      "validation": {
+        "acquisition_start": "2015-11-01",
+        "acquisition_end": "2015-12-31",
+        "observation_cutoff": "2016-07-01",
+        "role": "evaluate_frozen_predictions"
+      }
+    },
+    "held_out_partition": "held_out",
+    "evaluation_residual_days": {
+      "30": [0, 60, 90, 120],
+      "60": [0, 30, 60, 90]
+    },
+    "evaluation_acquisition_ages": [90, 120, 150],
+    "predictor_allowlist": [
+      "remaining_entitlement_days",
+      "observable_plan_days",
+      "observable_plan_list_price",
+      "observable_is_auto_renew",
+      "observable_plan_ambiguous",
+      "cum_observed_payment_amount_ntd",
+      "n_observed_payments",
+      "n_observed_transactions",
+      "last_eligible_payment_amount_ntd",
+      "mean_eligible_payment_amount_ntd",
+      "days_since_last_payment",
+      "days_since_last_transaction",
+      "n_cancel_events_observed",
+      "n_renewal_like_events_observed",
+      "had_observable_plan_change",
+      "registration_to_acquisition_days"
+    ],
+    "predictor_notes": {
+      "remaining_entitlement_days": "r = last_expire - landmark; expire on T maps to 0",
+      "temporal_features_deferred_encoding": "residual_day plus d<r / d=r / d>r indicators exposed; final regression encoding deferred to M3.B",
+      "excluded": [
+        "msno and other identifiers",
+        "undated demographics",
+        "temporal_partition and fit/selection flags",
+        "monetary and survival outcome/label fields",
+        "retrospective full-history quality flags",
+        "prefix_* quality diagnostics",
+        "structured_comparator_eligible (M4 subset; not an M3.A filter)"
+      ]
+    }
+  },
+  "reconciliation_checks": {
+    "note": "Independent expected counts from M1 closure / M2; not used in construction logic",
+    "30": {
+      "train_eligible": 50210,
+      "validation_eligible": 62973,
+      "combined_events_h150": 31594,
+      "combined_day0_events": 9260
+    },
+    "60": {
+      "train_eligible": 43008,
+      "validation_eligible": 55224,
+      "combined_events_h150": 16697,
+      "combined_day0_events": 1573
+    }
+  },
+  "resources": {
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "12GB",
+    "parquet_batch_customers": 20000
+  }
+}
