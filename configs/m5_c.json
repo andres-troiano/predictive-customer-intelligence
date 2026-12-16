@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "milestone": "M5.C",
+  "status": "held_out_evaluation",
+  "paths": {
+    "m4_freeze": "configs/m4_freeze.json",
+    "m4_bootstrap_seeds": "configs/m4_bootstrap_seeds.json",
+    "m5_a_config": "configs/m5_a.json",
+    "m5_b_config": "configs/m5_b.json",
+    "m5_a_manifest": "artifacts/m5/a/final_refit_manifest.json",
+    "m5_b_manifest": "artifacts/m5/b/prediction_freeze_manifest.json",
+    "m5_a_baselines": "artifacts/m5/a/historical_baselines.json",
+    "m5_a_interim": "data/interim/m5/a",
+    "m5_b_interim": "data/interim/m5/b",
+    "m5_b_artifacts": "artifacts/m5/b",
+    "m1c_landmarks_glob": "data/interim/m1c/landmarks_part_*.parquet",
+    "m1a_duckdb": "data/interim/m1a/m1a.duckdb",
+    "m3a_customers": "data/interim/m3a/survival_customers.parquet",
+    "m4_e_bootstrap_primary": "artifacts/m4/e/bootstrap_primary.json",
+    "m4_e_cross_landmark": "artifacts/m4/e/cross_landmark_d2.json",
+    "interim_dir": "data/interim/m5/c",
+    "artifacts_dir": "artifacts/m5/c",
+    "private_artifacts_dir": "artifacts/m5/c/private",
+    "report_path": "docs/local/milestone_reports/m5c_report.md",
+    "eval_spec": "artifacts/m5/c/evaluation_specification.json"
+  },
+  "owner_expected_manifest_sha256": "a68cb686ef0f201bd84e2917f4fa1baa434f09499cad624eabe5e65723780335",
+  "expected_counts": {
+    "30": {"F": 80799, "R": 79506, "S": 69565},
+    "60": {"F": 80799, "R": 71523, "S": 62081}
+  },
+  "bootstrap": {
+    "n_replicates": 10000,
+    "family_alpha": 0.05,
+    "bonferroni_k": 9,
+    "nominal_ci": [0.025, 0.975],
+    "bonferroni_ci": [0.002777777777777778, 0.9972222222222222],
+    "quantile_method": "numpy.quantile default (linear interpolation)",
+    "batch_size": 200,
+    "non_primary_seed_derivation": {
+      "function": "customer_intelligence.m4.seeds_e.stable_seed_from_identifier",
+      "identifier_template": "m5|{family}|{label}",
+      "base_seed": 30251216,
+      "modulus": 1000000
+    },
+    "survival_n_replicates": 10000,
+    "tail_sensitivity": {
+      "description": "Flag an interval endpoint as tail-sensitive when the count of replicates on the far side of zero lies within k Monte Carlo standard errors of the tail count implied by the quantile level",
+      "mc_se_multiplier": 2.0
+    }
+  },
+  "validation_reconciliation": {
+    "materially_smaller_ratio": 0.5,
+    "classes": [
+      "supported_after_multiplicity",
+      "directionally_consistent_nominal_only",
+      "directionally_consistent_inconclusive",
+      "inconclusive_opposite_sign_point",
+      "directional_reversal"
+    ]
+  },
+  "survival": {
+    "observation_cutoff": "2017-03-31",
+    "grace_period_days": 30,
+    "survival_horizon_days": 150,
+    "calibration_checkpoints": {
+      "30": {"residual_day_0": 0, "H90": 60, "H120": 90, "H150": 120},
+      "60": {"residual_day_0": 0, "H90": 30, "H120": 60, "H150": 90}
+    },
+    "boundary_days": [30, 60, 90, 120],
+    "n_calibration_bins": 10,
+    "targeting_fractions": [0.05, 0.10, 0.20, 0.30]
+  },
+  "diagnostics": {
+    "monetary_calibration_groups": 10,
+    "capture_fractions": [0.05, 0.10, 0.20, 0.40, 0.60, 0.80, 1.0],
+    "error_concentration_fractions": [0.01, 0.05],
+    "acquisition_months": ["2016-07", "2016-08", "2016-09"]
+  },
+  "replay_sample_size": 64,
+  "replay_hash_mod": 9973,
+  "replay_sample_salt": "m5c|replay",
+  "numerical_tolerances": {
+    "prediction_atol": 1e-10,
+    "metric_rtol": 1e-09,
+    "metric_atol": 1e-06,
+    "decomposition_atol": 1e-06
+  },
+  "scope": {
+    "refit": false,
+    "reselection": false,
+    "regenerate_predictions": false,
+    "m5_d": false,
+    "public_docs": false
+  },
+  "resources": {
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "12GB"
+  }
+}
