@@ -1,0 +1,234 @@
+{
+  "schema_version": "1.0",
+  "milestone": "M5.A",
+  "status": "final_refit_development_only",
+  "paths": {
+    "m4_freeze": "configs/m4_freeze.json",
+    "m4_bootstrap_seeds": "configs/m4_bootstrap_seeds.json",
+    "m3_corrected_config": "configs/m3_corrected.json",
+    "m4_c1_config": "configs/m4_c1.json",
+    "m1c_landmarks_glob": "data/interim/m1c/landmarks_part_*.parquet",
+    "m1a_duckdb": "data/interim/m1a/m1a.duckdb",
+    "m3a_customers": "data/interim/m3a/survival_customers.parquet",
+    "m3_corrected_primary_results": "artifacts/m3_corrected/primary_results.json",
+    "selected_c1": "artifacts/m4/c1/selected_models.json",
+    "selected_d3": "artifacts/m4/c2/selected_d3.json",
+    "selected_d2150": "artifacts/m4/d1/selected_d2150.json",
+    "selected_d2": "artifacts/m4/d2/selected_models.json",
+    "interim_dir": "data/interim/m5/a",
+    "artifacts_dir": "artifacts/m5/a",
+    "private_artifacts_dir": "artifacts/m5/a/private",
+    "report_path": "docs/local/milestone_reports/m5a_report.md"
+  },
+  "cutoffs": {
+    "final_refit": "2016-07-01",
+    "administrative_observation_end": "2017-03-31"
+  },
+  "development_partitions": ["initial_train", "validation"],
+  "excluded_partitions": ["held_out", "outside_primary"],
+  "landmarks_days": [30, 60],
+  "expected_pooled_counts": {
+    "30": {"F": 115339, "R": 113183, "S": 85452},
+    "60": {"F": 115339, "R": 98232, "S": 68319}
+  },
+  "expected_partition_counts": {
+    "initial_train": {
+      "30": {"F": 51418, "R": 50210, "S": 28881},
+      "60": {"F": 51418, "R": 43008, "S": 20111}
+    },
+    "validation": {
+      "30": {"F": 63921, "R": 62973, "S": 56571},
+      "60": {"F": 63921, "R": 55224, "S": 48208}
+    }
+  },
+  "m3_selected_C": {
+    "30": {"temporal": 0.01, "full": 0.001},
+    "60": {"temporal": 1.0, "full": 1.0}
+  },
+  "resolved_selected": {
+    "note": "Authoritative hyperparameters resolved from M4 selected artifacts + freeze ridge_lambda; zeros are intentional",
+    "D1": {
+      "30": {
+        "config_id": "ridge_L30_lam_1",
+        "lambda": 1.0,
+        "solver": "svd",
+        "alpha_refit_rule": "n_refit * lambda",
+        "expected_alpha_refit": 115339.0
+      },
+      "60": {
+        "config_id": "ridge_L60_lam_1e-06",
+        "lambda": 1e-06,
+        "solver": "svd",
+        "alpha_refit_rule": "n_refit * lambda",
+        "expected_alpha_refit": 0.115339
+      }
+    },
+    "D2": {
+      "30": {
+        "config_id": "gbr_L30_iter100_leaf7_min50_l20.0",
+        "max_iter": 100,
+        "max_leaf_nodes": 7,
+        "min_samples_leaf": 50,
+        "l2_regularization": 0.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      },
+      "60": {
+        "config_id": "gbr_L60_iter300_leaf7_min50_l210.0",
+        "max_iter": 300,
+        "max_leaf_nodes": 7,
+        "min_samples_leaf": 50,
+        "l2_regularization": 10.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      }
+    },
+    "D3": {
+      "30": {
+        "config_id": "d3_L30_iter100_leaf7_min50_l210.0",
+        "max_iter": 100,
+        "max_leaf_nodes": 7,
+        "min_samples_leaf": 50,
+        "l2_regularization": 10.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      },
+      "60": {
+        "config_id": "d3_L60_iter100_leaf31_min50_l210.0",
+        "max_iter": 100,
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 50,
+        "l2_regularization": 10.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      }
+    },
+    "D2_R": {
+      "30": {
+        "config_id": "gbr_L30_iter300_leaf7_min50_l210.0",
+        "max_iter": 300,
+        "max_leaf_nodes": 7,
+        "min_samples_leaf": 50,
+        "l2_regularization": 10.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      },
+      "60": {
+        "config_id": "gbr_L60_iter300_leaf31_min50_l20.0",
+        "max_iter": 300,
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 50,
+        "l2_regularization": 0.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      }
+    },
+    "D2_150": {
+      "30": {
+        "config_id": "d2150_L30_iter300_leaf7_min50_l210.0",
+        "max_iter": 300,
+        "max_leaf_nodes": 7,
+        "min_samples_leaf": 50,
+        "l2_regularization": 10.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      },
+      "60": {
+        "config_id": "d2150_L60_iter300_leaf7_min50_l20.0",
+        "max_iter": 300,
+        "max_leaf_nodes": 7,
+        "min_samples_leaf": 50,
+        "l2_regularization": 0.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      }
+    },
+    "S2a": {
+      "30": {
+        "config_id": "s2a_L30_iter300_leaf7_min50_l210.0",
+        "max_iter": 300,
+        "max_leaf_nodes": 7,
+        "min_samples_leaf": 50,
+        "l2_regularization": 10.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      },
+      "60": {
+        "config_id": "s2a_L60_iter300_leaf7_min50_l20.0",
+        "max_iter": 300,
+        "max_leaf_nodes": 7,
+        "min_samples_leaf": 50,
+        "l2_regularization": 0.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      }
+    },
+    "S2b": {
+      "30": {
+        "config_id": "s2b_L30_iter100_leaf31_min50_l20.0",
+        "max_iter": 100,
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 50,
+        "l2_regularization": 0.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      },
+      "60": {
+        "config_id": "s2b_L60_iter300_leaf7_min50_l20.0",
+        "max_iter": 300,
+        "max_leaf_nodes": 7,
+        "min_samples_leaf": 50,
+        "l2_regularization": 0.0,
+        "learning_rate": 0.05,
+        "max_bins": 255,
+        "early_stopping": false,
+        "random_state": 20251216
+      }
+    }
+  },
+  "model_inventory": {
+    "F_H180": ["B0", "D1", "D2", "D3"],
+    "R_H180": ["B0-R", "D2-R", "S2a-Full", "S2b-Full"],
+    "S_baseline_H180": ["B0-S"],
+    "S_H150": ["B0-150", "D2-150", "S1-KM", "S1-Temporal", "S1-Full"],
+    "derived_operational": ["Hybrid-S2a", "Hybrid-S2b"],
+    "predeclared_sensitivities": ["S2a-Temporal", "S2b-Temporal", "S2a-KM", "S2b-KM"],
+    "survival": ["KM", "Temporal", "Full"],
+    "sensitivity_rule": "Same refitted conditional monetary regressors as Full; no retuning",
+    "survival_primary_source": "Corrected M3 Logistic Full",
+    "km_reference": "Training-fitted Kaplan-Meier on pooled development"
+  },
+  "resources": {
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "12GB"
+  },
+  "scope": {
+    "held_out_inspection": false,
+    "held_out_prediction_generation": false,
+    "held_out_evaluation": false,
+    "model_reselection": false,
+    "public_documentation_changes": false
+  }
+}
