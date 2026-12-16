@@ -76,8 +76,10 @@ H150 ROC AUC uses cumulative churn risk $1-\widehat S(D)$. Full discrimination i
 
 | Landmark | Model | Capture @5% | @10% | @20% | Lift @20% |
 |---|---|---:|---:|---:|---:|
-| L30 | Full | 0.114 | 0.229 | **0.445** | 2.22 |
+| L30 | Full | 0.114 | 0.228 | **0.445** | 2.22 |
 | L60 | Full | 0.144 | 0.282 | **0.507** | 2.53 |
+
+Capture and lift target the highest predicted cumulative-churn risk. When several customers share an identical risk score that straddles a targeting budget, the implementation allocates the remaining budget **fractionally within the tied group** (expected random allocation within ties). Outcomes are never used to break ties. Reported capture values are rounded to three decimals from full-precision aggregates (L30 Full @10% $= 0.227804\ldots$).
 
 ![H150 risk capture and lift by targeted fraction at L30 (Logistic Full).](../figures/risk_capture_h150_l30.png)
 
@@ -106,7 +108,7 @@ At H150, Full aggregate gaps are small relative to Temporal, yet **expected cali
 
 Positive gaps overpredict survival. The L60 $r=0$ group is a clear local failure: mean predicted survival exceeds observed survival by about 22 percentage points despite near-zero aggregate Full gap overall.
 
-**Tied observed feature patterns.** Many validation customers share identical observed covariate patterns, so the model assigns a single survival curve to large atoms. Empirically, some atoms show large underprediction of survival and others large overprediction (opposite signs), including corrected gaps on the order of −22 pp and +70 pp in selected L30 Full atoms. Identical patterns restrict within-atom distinguishability; they do not by themselves imply miscalibration. The observed errors are empirical findings under the fitted specification, not a mechanical necessity of ties alone.
+**Tied observed feature patterns.** Many validation customers share identical observed covariate values and therefore receive identical predicted survival curves. Empirically, some of these groups show large underprediction of survival and others large overprediction (opposite signs), including corrected gaps on the order of −22 pp and +70 pp in selected L30 Full groups. Identical patterns restrict within-group distinguishability; they do not by themselves imply miscalibration. The observed errors are empirical findings under the fitted specification, not a mechanical necessity of ties alone.
 
 ## 7. Subscription timing and subgroup diagnostics
 
@@ -128,7 +130,7 @@ Intervals are conditional on the fitted selected models and the validation sampl
 
 Strong ranking and improved Brier scores do **not** automatically justify plugging absolute survival estimates into customer-value formulas.
 
-- Local miscalibration (ECE, $r=0$ at L60, tied atoms) can distort expected remaining tenure.
+- Local miscalibration (ECE, $r=0$ at L60, tied feature groups) can distort expected remaining tenure.
 - First-episode survival ignores reactivation and later episodes that still generate recorded payments ([retention analysis](retention_analysis.md)).
 - Plan and price changes after the landmark are common; survival curves do not encode payment timing or amount paths.
 - The survival horizon is H150; the planned monetary horizon is H180. Extrapolation beyond validated residual grids is unsupported.

@@ -159,7 +159,7 @@ For complete H150 development follow-up, ordinary (non-IPCW) scores are used.
 | Horizon ROC AUC | Discrimination for cumulative churn by H150 (risk $=1-\widehat S(D)$) |
 | Aggregate calibration gap | Mean predicted survival minus mean observed survival, $\overline{\widehat S}(d) - \overline{Y}(d)$; often reported in percentage points. Positive values indicate overestimation of survival (optimistic retention) |
 | Reliability / ECE | Equal-frequency, tie-preserving bins; expected calibration error |
-| Risk capture / lift | Event capture among highest-risk fractions |
+| Risk capture / lift | Event capture among highest-risk fractions; within tied predicted risks that straddle a targeting budget, allocate the remaining budget fractionally (outcomes never break ties) |
 | Paired bootstrap | Customer-level nonparametric bootstrap of MeanDailyBrier improvements (1,000 replicates; fixed seed in configuration) |
 
 Model selection among regularized logistic candidates uses **validation MeanDailyBrier**, with ties broken toward stronger regularization (smaller inverse-strength $C$).

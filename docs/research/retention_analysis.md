@@ -18,18 +18,20 @@ All results in this chapter use **development acquisitions only**: initial train
 
 Descriptive Kaplan–Meier curves use the administrative observation end **2017-03-31** with single-grace ascertainment (`confirmation_date` $\le C_{\mathrm{obs}}$). All development cohorts are H180-mature under that observation end. This chapter is **descriptive**, not predictive: it does not fit covariate survival models and does not use held-out outcomes.
 
+**Denominator note.** One development customer has an unresolved acquisition-anchor history. Acquisition-anchored KM therefore uses $N=115{,}338$ (that customer excluded) and counts **33,652** confirmed events. Monetary and reactivation tables that retain the full development population use $N=115{,}339$; the H150-confirmed-churn reactivation denominator is **33,653** because that unresolved customer is counted as confirmed churn in the reactivation query while being excluded from KM. Landmark-state tables below include an unresolved row so that state counts sum to 115,339.
+
 ## 3. Acquisition cohorts and customer composition
 
-Monthly acquisition volumes differ by construction of the calendar windows. Initial billing composition differs sharply between partitions:
+Monthly acquisition volumes differ by construction of the calendar windows. Initial billing composition differs sharply between partitions. Shares are computed over each partition’s customer count. “Other known plan” aggregates unambiguous `plan_days` values other than 30 or 31. “Ambiguous / unclassified” is the share with missing initial plan length on an ambiguous first-payment day (`share_first_day_ambiguous`); those rows are not included in the “other known” share under the SQL summary rule.
 
-| Partition | Share plan_days $= 30$ | Share plan_days $= 31$ | Share other | Mean first payment (NTD) |
-|---|---:|---:|---:|---:|
-| Initial training | 60.9% | 16.8% | 21.5% | 332.2 |
-| Validation | 90.1% | 0.0% | 9.4% | 221.6 |
+| Partition | Plan 30 | Plan 31 | Other known plan | Ambiguous / unclassified | Mean first payment (NTD) |
+|---|---:|---:|---:|---:|---:|
+| Initial training | 60.9% | 16.8% | 21.5% | 0.8% | 332.2 |
+| Validation | 90.1% | 0.0% | 9.4% | 0.6% | 221.6 |
 
-Denominators are partition customer counts above. Validation is dominated by 30-day plans and lower first-payment amounts. These are descriptive composition differences, not causal claims about acquisition channels or promotional mechanisms.
+Validation is dominated by 30-day plans and lower first-payment amounts. These are descriptive composition differences, not causal claims about acquisition channels or promotional mechanisms.
 
-Inclusive-active survival risk-set rates are high in both partitions, but **structured monthly-plan comparator** eligibility (risk set ∩ unambiguous observable 30-day plan) diverges with plan mix—for example, about 56% of training customers versus 89% of validation customers at L30 (partition denominators). Expire-equals-landmark frequency is also higher in training, especially at L30. Comparator denominators will not be exchangeable across partitions without conditioning on observable plan composition.
+Inclusive-active survival risk-set rates are high in both partitions, but **structured monthly-plan comparator** eligibility (risk set ∩ unambiguous observable 30-day plan) diverges with plan mix—for example, about 56% of training customers versus 89% of validation customers at L30 (partition denominators). Expiration-equals-landmark frequency is also higher in training, especially at L30. Comparator denominators will not be exchangeable across partitions without conditioning on observable plan composition.
 
 ## 4. Retention and first-churn dynamics
 
@@ -64,7 +66,7 @@ Among confirmed acquisition-anchored events in development, residual event times
 
 ![Empirical hazard of first effective churn by acquisition age in the development population.](../figures/empirical_hazard_by_acquisition_age.png)
 
-Empirical hazards spike after the first billing boundary (acquisition days 30–45: hazard ≈ 0.126) and remain elevated near later cycle intervals. Observable active-entitlement share declines with age while mean cumulative recorded payments rise; training remains higher on cumulative payments, consistent with higher initial ticket size:
+The plotted quantities are **grouped interval hazards**, not daily hazards: for each half-open acquisition-age interval $[t_0, t_1)$, the estimate is (events with times in the interval) / (customers still at risk at $t_0$), among the KM risk set of 115,338. The interval **[30, 45)** has 14,271 events among 113,408 customers entering the interval, for an empirical hazard ≈ **0.126**. Hazards remain elevated near later cycle intervals. Observable active-entitlement share declines with age while mean cumulative recorded payments rise; training remains higher on cumulative payments, consistent with higher initial ticket size:
 
 ![Observable active-entitlement share and mean cumulative recorded payments by customer age, training versus validation.](../figures/entitlement_and_payments_by_age.png)
 
@@ -76,7 +78,7 @@ At acquisition age 180, partition-averaged active entitlement is about **0.72** 
 
 Among the **33,653** development customers with H150-confirmed first churn, **11,084 (32.9%)** show a within-H180 reactivation (observed frequency under a fixed horizon; not a censoring-adjusted probability). Reactivation after confirmation does not erase the original first-churn event.
 
-Remaining H180 recorded payments by observable landmark state (development; original cohort denominators for monetary evaluation):
+Remaining H180 recorded payments by observable landmark state (development; full monetary population $N=115{,}339$):
 
 | State | L30 $N$ | L30 remaining NTD | L60 $N$ | L60 remaining NTD |
 |---|---:|---:|---:|---:|
@@ -84,8 +86,9 @@ Remaining H180 recorded payments by observable landmark state (development; orig
 | In grace | 2,155 | 325,263 | 15,176 | 1,779,106 |
 | Confirmed churned | 0 | 0 | 1,760 | 147,772 |
 | Reactivated | 0 | 0 | 170 | 43,016 |
+| Unresolved | 1 | 447 | 1 | 298 |
 
-At L30, confirmed-churned and reactivated states are empty by construction of early tenure; by L60 both appear and still contribute remaining payments.
+At L30, the observed counts of confirmed-churned and reactivated customers are **zero** in this development sample. Confirmation of acquisition-episode churn by age 30 is possible when the effective churn date is early enough that the confirmation date falls on or before the landmark; it is not structurally impossible under the lifecycle rules. The zeros here are empirical for these cohorts. By L60 both states appear and still contribute remaining payments.
 
 ## 7. Recorded payments and early customer-value patterns
 

@@ -1,177 +1,119 @@
 # Predictive Customer Intelligence
 
-Survival analysis, retention, and restricted-horizon customer lifetime value modeling for subscription customers.
+Subscription businesses often need early estimates of retention and future customer payments before newly acquired cohorts have fully matured. This repository is an applied research project in Product Data Science and predictive modeling: it reconstructs subscription lifecycles from KKBox transaction records, describes first-episode churn and reactivation, and builds landmark-conditional discrete-time survival models for time to first effective churn. Restricted-horizon prediction of remaining recorded payment amounts and final out-of-time evaluation are specified but not yet complete.
 
-**Status:** M3 corrected optimization complete; awaiting owner review before M3 close / M4.  
-**Design:** [`docs/project_design.md`](docs/project_design.md)  
-**Evaluation protocol:** [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md)  
-**M0 protocol:** [`docs/m0_dataset_feasibility.md`](docs/m0_dataset_feasibility.md)  
-**M0 report:** [`docs/milestone_reports/m0_report.md`](docs/milestone_reports/m0_report.md)  
-**M0 targeted review:** [`docs/milestone_reports/m0_targeted_review.md`](docs/milestone_reports/m0_targeted_review.md)  
-**M1.A report:** [`docs/milestone_reports/m1a_report.md`](docs/milestone_reports/m1a_report.md)  
-**M1.B report:** [`docs/milestone_reports/m1b_report.md`](docs/milestone_reports/m1b_report.md)  
-**M1.B targeted review:** [`docs/milestone_reports/m1b_targeted_review.md`](docs/milestone_reports/m1b_targeted_review.md)  
-**M1.C report:** [`docs/milestone_reports/m1c_report.md`](docs/milestone_reports/m1c_report.md)  
-**M1 closure note:** [`docs/milestone_reports/m1_closure_note.md`](docs/milestone_reports/m1_closure_note.md)  
-**M2 report:** [`docs/milestone_reports/m2_report.md`](docs/milestone_reports/m2_report.md)  
-**M3.A report:** [`docs/milestone_reports/m3a_report.md`](docs/milestone_reports/m3a_report.md)  
-**M3.B report:** [`docs/milestone_reports/m3b_report.md`](docs/milestone_reports/m3b_report.md)  
-**M3.C report:** [`docs/milestone_reports/m3c_report.md`](docs/milestone_reports/m3c_report.md)  
-**M3 numerical review:** [`docs/milestone_reports/m3_numerical_review.md`](docs/milestone_reports/m3_numerical_review.md)  
-**M3 corrected report:** [`docs/milestone_reports/m3_corrected_report.md`](docs/milestone_reports/m3_corrected_report.md)
+The analysis uses the [WSDM – KKBox's Churn Prediction Challenge](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge) transaction and membership files (acquired independently; not redistributed here). Cancellation, expiration, and confirmed churn are treated as distinct concepts. Listening logs are out of scope.
 
-## Dataset and Usage Policy
+## Research questions
 
-This project is an independent educational and methodological research initiative focused on customer intelligence, survival analysis, and customer lifetime value modeling.
+- How does first-episode churn risk evolve over early subscription tenure?
+- How much predictive information is contained in early billing timing and transaction history?
+- Can customers with elevated churn risk be identified before the end of a 150-day evaluation horizon?
+- How reliable are the resulting survival probabilities for downstream use?
+- What do retention, reactivation, and calibration patterns imply for estimating remaining recorded payments?
 
-It uses the [WSDM – KKBox's Churn Prediction Challenge dataset](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/data), subject to the original [competition rules](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge/rules).
+## Key findings (development analysis)
 
-The dataset remains subject to its original usage restrictions and is not covered by the software license of this repository.
+Unless noted, descriptive results use development acquisitions only ($N=115{,}339$; held-out excluded). Acquisition-anchored Kaplan–Meier uses $N=115{,}338$ after excluding one unresolved acquisition-anchor history.
 
-This repository publishes only source code, methodological documentation, and non-identifying aggregate research findings. Original data, customer-level records, identifiers, processed datasets, and individual predictions are not redistributed.
+- About **71%** remain free of confirmed first effective churn through acquisition age 150 ($\widehat S(150)\approx 0.71$).
+- Churn concentrates near **30-day billing boundaries**; grouped interval hazard in acquisition ages $[30,45)$ is about **0.126**.
+- Among customers with H150-confirmed first churn, about **33%** reactivate within H180 follow-up.
+- Landmark-conditional logistic models improve Mean Daily Brier score over a train-only Kaplan–Meier benchmark; customer history adds further gains beyond subscription timing alone.
+- The fullest model captures about **45%** (L30) and **51%** (L60) of H150 churn events among the highest-risk 20% of validation risk-set customers.
+- Aggregate calibration can look modest while **local** probability errors remain large—absolute survival estimates are not yet reliable enough for naive economic plug-in use.
 
-To reproduce the experiments, users must obtain the dataset independently through Kaggle and accept the applicable competition rules.
+## Analytical approach
 
-This project is not affiliated with or endorsed by KKBox or Kaggle.
+1. Ingest and quality-check competition transactions and membership records (DuckDB + dbt).
+2. Define a registration-aligned paid-acquisition population and a recorded eligible-payment contract.
+3. Reconstruct entitlement, subscription episodes, effective churn, grace-period confirmation, and reactivation.
+4. Build point-in-time landmarks at 30 and 60 days after acquisition with leakage-safe features.
+5. Evaluate under chronological acquisition partitions and historical observation cutoffs.
+6. Benchmark with landmark-conditional Kaplan–Meier and fit nested discrete-time logistic hazards (timing-only vs full history).
+7. Assess discrimination, calibration, risk concentration, and paired customer-level uncertainty.
 
-## Current milestone
+Billing-aligned event mass and valid day-zero churn at landmarks motivate **discrete-time** daily hazards rather than encodings that drop boundary days. Implementation uses Python (NumPy, SciPy, scikit-learn), SQL on DuckDB via dbt, and [`uv`](https://docs.astral.sh/uv/) for environments.
 
-M3 corrected numerical optimization and experimental reproduction is complete (validation only; historical M3.B/C/numerical-review artifacts preserved; held-out reserved). See [`docs/milestone_reports/m3_corrected_report.md`](docs/milestone_reports/m3_corrected_report.md). Upstream contracts: [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md), [`docs/milestone_reports/m3a_report.md`](docs/milestone_reports/m3a_report.md), [`docs/milestone_reports/m3b_report.md`](docs/milestone_reports/m3b_report.md), [`docs/milestone_reports/m3c_report.md`](docs/milestone_reports/m3c_report.md).
+## Selected predictive results
 
-Empirical diagnostics require locally available competition files obtained under accepted Kaggle rules. Raw data are not redistributed by this repository.
+Corrected L-BFGS-B validation results among inclusive-active first-episode risk sets (observation cutoffs 2015-11-01 for training and 2016-07-01 for validation). Mean Daily Brier averages daily squared errors between predicted and observed survival over the residual H150 grid; **lower is better**. Risk capture is the share of H150 churn events falling in the highest-risk targeting fraction.
 
-## Environment
+| Metric | 30 days after acquisition | 60 days after acquisition |
+|---|---:|---:|
+| Validation customers (usable risk set) | 62,973 | 55,224 |
+| Kaplan–Meier Mean Daily Brier | 0.156 | 0.102 |
+| Logistic Temporal Mean Daily Brier | 0.138 | 0.100 |
+| Logistic Full Mean Daily Brier | **0.128** | **0.092** |
+| Full Brier skill vs Kaplan–Meier | 0.181 | 0.100 |
+| Full H150 ROC AUC | 0.781 | 0.793 |
+| Full risk capture @ highest-risk 20% | 0.445 | 0.507 |
 
-Requires Python ≥ 3.11 and [`uv`](https://docs.astral.sh/uv/).
+Raw scores at the two landmarks are **not** directly comparable: residual grids, risk sets, and event timing differ. These are **development validation** results (validation also informed regularization selection). Final refit and held-out evaluation remain pending. Aggregate survival gaps for the Full model are relatively small, but expected calibration error and subgroup errors remain large—use probabilities cautiously for customer-value calculations. No causal retention, revenue, ROI, or intervention effects are claimed.
+
+## Selected visualizations
+
+![Acquisition-anchored Kaplan–Meier first-churn survival through day 150 for training, validation, and pooled development cohorts, showing stepped declines near billing-cycle boundaries.](docs/figures/acquisition_anchored_km_h150.png)
+
+*First-episode churn survival from acquisition. Steps near 30-day multiples show billing-aligned churn concentration; pooled survival at day 150 is about 0.71.*
+
+![Cumulative gains for H150 churn events at the 30-day landmark: fraction of events captured versus population fraction targeted by predicted risk for Logistic Temporal and Logistic Full, versus random targeting.](docs/figures/risk_capture_h150_l30.png)
+
+*Risk concentration at the 30-day landmark. Targeting the highest-risk fifth of the validation risk set captures about 45% of H150 first-churn events under the Full model (predictive ranking only—not treatment uplift).*
+
+## Numerical reliability
+
+An independent convergence investigation found that an earlier sparse logistic hazard fit had not reached an accurate stationary point of the intended L2-regularized objective (notably through a redundant constant feature interacting with an unpenalized intercept). The corrected estimator re-optimizes the same scientific design with L-BFGS-B under a reduced parameterization and verifies first-order stationarity. Improved optimization changed some probability estimates and aggregate calibration diagnostics but **did not remove** local calibration failures. Details: [Numerical Optimization and Convergence Diagnostics](docs/appendices/numerical_optimization.md).
+
+## Documentation
+
+### Methodology
+
+| Document | Contents |
+|---|---|
+| [Data Sources and Analytical Population](docs/methodology/data_and_population.md) | Dataset scope, payment rules, analytical population |
+| [Subscription Lifecycle Reconstruction](docs/methodology/subscription_lifecycle.md) | Entitlement, episodes, churn, grace, point-in-time rules |
+| [Temporal Evaluation Protocol](docs/methodology/evaluation_protocol.md) | Partitions, landmarks, estimands, metrics, leakage rules |
+| [Discrete-Time Survival Modeling](docs/methodology/survival_modeling.md) | Hazard specification, likelihood, preprocessing, optimization |
+
+### Research
+
+| Document | Contents |
+|---|---|
+| [Customer Retention, Renewal Timing and Reactivation](docs/research/retention_analysis.md) | Descriptive cohort, KM, timing, reactivation, payments |
+| [Predicting Subscription Churn with Discrete-Time Survival Models](docs/research/survival_results.md) | Corrected validation performance, calibration, uncertainty |
+
+### Appendices and reproducibility
+
+| Document | Contents |
+|---|---|
+| [Analytical Data Dictionary](docs/appendices/data_dictionary.md) | Entities, predictors, outcomes |
+| [Numerical Optimization and Convergence Diagnostics](docs/appendices/numerical_optimization.md) | Optimization case study and original-vs-corrected contrast |
+| [Reproducing the Analysis](docs/reproducibility.md) | Environment, data access, pipeline commands, status |
+
+## Getting started
 
 ```bash
 uv sync --extra dev
-```
-
-## Reproduce M3 corrected
-
-```bash
-uv run python scripts/run_m1a.py   # prerequisite
-uv run python scripts/run_m1b.py   # prerequisite
-uv run python scripts/run_m1c.py   # prerequisite
-uv run python scripts/run_m3a.py   # prerequisite
-# Optional historical comparisons: existing artifacts/m3b and data/interim/m3b
+# Place Kaggle extracts under data/raw/kkbox/ (see reproducibility guide)
+uv run python scripts/run_m1a.py
+uv run python scripts/run_m1b.py
+uv run python scripts/run_m1c.py
+uv run python scripts/run_m3a.py
 uv run python scripts/run_m3_corrected.py
 ```
 
-Writes aggregates and figures under `artifacts/m3_corrected/` and corrected models / validation survival predictions under `data/interim/m3_corrected/` (local; unpublished). Does not overwrite original M3.B/C artifacts.
+The corrected survival pipeline does **not** require historical SAGA artifacts. Licensed competition data must be acquired independently; customer-level tables and fitted models stay local and unpublished. Full external clean-clone reproduction has not yet been independently verified. See [Reproducing the Analysis](docs/reproducibility.md).
 
-## Reproduce M3.C
+## Scope and limitations
 
-```bash
-uv run python scripts/run_m1a.py   # prerequisite
-uv run python scripts/run_m1b.py   # prerequisite
-uv run python scripts/run_m1c.py   # prerequisite
-uv run python scripts/run_m3a.py   # prerequisite
-uv run python scripts/run_m3b.py   # prerequisite
-uv run python scripts/run_m3c.py
-```
+- Transaction and membership data only (no listening logs).
+- Finite observation window and calendar-day resolution with deterministic same-day ordering.
+- Chronological composition shift between training and validation acquisitions.
+- Remaining local probability miscalibration.
+- First-episode survival is not total customer value under reactivation and plan change.
+- Monetary modeling and held-out evaluation are still pending.
 
-Writes aggregate evaluation tables and figures under `artifacts/m3c/` (uses frozen M3.B predictions; does not retrain).
+## Dataset attribution
 
-## Reproduce M3.B
-
-```bash
-uv run python scripts/run_m1a.py   # prerequisite
-uv run python scripts/run_m1b.py   # prerequisite
-uv run python scripts/run_m1c.py   # prerequisite
-uv run python scripts/run_m3a.py   # prerequisite
-uv run python scripts/run_m3b.py
-```
-
-Writes aggregates and figures under `artifacts/m3b/` and fitted models / validation survival predictions under `data/interim/m3b/` (local; unpublished).
-
-## Reproduce M3.A
-
-```bash
-uv run python scripts/run_m1a.py   # prerequisite
-uv run python scripts/run_m1b.py   # prerequisite
-uv run python scripts/run_m1c.py   # prerequisite
-uv run python scripts/run_m3a.py
-```
-
-Writes aggregates under `artifacts/m3a/` and customer-level training/prediction tables under `data/interim/m3a/` (local; unpublished).
-
-## Reproduce M2
-
-```bash
-uv run python scripts/run_m1a.py   # prerequisite
-uv run python scripts/run_m1b.py   # prerequisite
-uv run python scripts/run_m1c.py   # prerequisite
-uv run python scripts/run_m2.py
-```
-
-Writes aggregate tables and figures under `artifacts/m2/` (git-ignored by default) and a local DuckDB under `data/interim/m2/` (unpublished).
-
-## Data acquisition
-
-1. Create or sign in to a [Kaggle](https://www.kaggle.com/) account.
-2. Open [WSDM - KKBox's Churn Prediction Challenge](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge) and **accept the competition rules**.
-3. Install the Kaggle CLI and place API credentials in `~/.kaggle/kaggle.json` (never commit credentials).
-4. Download only the transaction and membership archives into `data/raw/kkbox/` (do **not** download user listening logs for V1):
-
-```bash
-mkdir -p data/raw/kkbox
-kaggle competitions download -c kkbox-churn-prediction-challenge -p data/raw/kkbox -f transactions.csv.7z
-kaggle competitions download -c kkbox-churn-prediction-challenge -p data/raw/kkbox -f transactions_v2.csv.7z
-kaggle competitions download -c kkbox-churn-prediction-challenge -p data/raw/kkbox -f members_v3.csv.7z
-# Extract .7z archives into data/raw/kkbox/ (e.g. 7z x file.7z -odata/raw/kkbox)
-```
-
-Expected uncompressed files after extraction:
-
-- `transactions.csv` — transactions through 2017-02-28 (documented)
-- `transactions_v2.csv` — additional/refreshed transactions through 2017-03-31 (documented; do not concatenate blindly)
-- `members_v3.csv` — membership attributes without `expiration_date`
-
-## Reproduce M1.C
-
-```bash
-uv run python scripts/run_m1a.py   # prerequisite
-uv run python scripts/run_m1b.py   # prerequisite
-uv run python scripts/run_m1c.py
-```
-
-Writes landmark tables under `data/interim/m1c/` (git-ignored) and aggregate diagnostics under `artifacts/m1c/`.
-
-## Reproduce M1.B
-
-```bash
-uv run python scripts/run_m1a.py   # prerequisite analytical foundation
-uv run python scripts/run_m1b.py
-```
-
-Writes lifecycle tables under `data/interim/m1b/` (git-ignored) and aggregate diagnostics under `artifacts/m1b/`.
-
-## Reproduce M1.A
-
-```bash
-uv run python scripts/run_m1a.py
-```
-
-Writes interim Parquet and DuckDB under `data/interim/m1a/` (git-ignored) and aggregate diagnostics under `artifacts/m1a/`. dbt project: `dbt/`.
-
-## Reproduce M0 audit
-
-```bash
-uv run python scripts/run_m0_audit.py
-```
-
-Artifacts write to `artifacts/m0/`. Customer-level traces and other potentially restricted outputs go under `artifacts/m0/private/` (git-ignored). The consolidated report is [`docs/milestone_reports/m0_report.md`](docs/milestone_reports/m0_report.md).
-
-## Tests
-
-```bash
-uv run pytest -q
-```
-
-## Scope notes
-
-- Do not commit or push raw data, credentials, DuckDB files, customer-level outputs, or unreviewed generated artifacts.
-- Generated files under `artifacts/` remain git-ignored by default; allowlist only after content review.
-- Proceed to later milestones only with owner approval of the relevant stage.
+Source data: [WSDM – KKBox's Churn Prediction Challenge](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge) on Kaggle. Competition Data remain subject to Kaggle/competition rules and are not redistributed with this repository. This project is independent research and is not affiliated with or endorsed by KKBox or Kaggle. No separate software license is declared in this repository at present.

@@ -75,6 +75,8 @@ Corrected selected models achieve relative event balance $\lesssim 10^{-6}$ and 
 | L30 Temporal ($C=0.01$) | 63,423.7 | 63,409.6 | −14 |
 | L30 Full ($C=0.001$) | 70,910.4 | 67,199.0 | **−3,711** |
 | L60 Temporal ($C=1.0$) | 35,350.1 | 35,347.0 | −3 |
+
+Historical SAGA objectives in the table above are taken from independent summed-objective diagnostics on the original fitted coefficients (`objective_diagnostics.json` / corrected comparison artifacts). An earlier narrative table in the numerical-review write-up listed L60 Temporal $J_{\mathrm{sum}}\approx 35{,}501$; that figure is inconsistent with the authoritative diagnostic snapshot ($J_{\mathrm{sum}}=35{,}350.129\ldots$ $= \mathrm{NLL} + \mathrm{L2}$) and is treated as a reporting error.
 | L60 Full ($C=1.0$) | 33,066.1 | 32,991.8 | −74 |
 
 Synthetic tests cover finite-difference gradients, intercept-only balance, constant-column → zero coefficient, and summed versus averaged objective scaling.
@@ -99,7 +101,7 @@ Compact original-versus-corrected validation metrics (historical SAGA vs correct
 | L60 | Temporal | 0.10012 | 0.10015 | 0.666 | 0.668 | −6.31 | −6.34 |
 | L60 | Full | 0.09206 | **0.09199** | 0.771 | **0.793** | −1.36 | **−0.73** |
 
-Aggregate H150 calibration for Full improved materially at L30 and modestly at L60. H150 ECE remained large. Severe local errors—including L60 Full $r=0$ survival overprediction (≈ +22 pp) and opposite-signed tied feature atoms—**persisted**. Accurate optimization therefore changed scientific probability estimates and improved some aggregate diagnostics without removing model-form calibration failures.
+Aggregate H150 calibration for Full improved materially at L30 and modestly at L60. H150 ECE remained large. Severe local errors—including L60 Full $r=0$ survival overprediction (≈ +22 pp) and opposite-signed errors among customers with identical observed features—**persisted**. Accurate optimization therefore changed scientific probability estimates and improved some aggregate diagnostics without removing model-form calibration failures.
 
 ## 9. Remaining statistical limitations
 
