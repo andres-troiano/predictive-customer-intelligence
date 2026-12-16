@@ -2,7 +2,7 @@
 
 Survival analysis, retention, and restricted-horizon customer lifetime value modeling for subscription customers.
 
-**Status:** M3.C complete; awaiting owner review before M4.  
+**Status:** M3 corrected optimization complete; awaiting owner review before M3 close / M4.  
 **Design:** [`docs/project_design.md`](docs/project_design.md)  
 **Evaluation protocol:** [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md)  
 **M0 protocol:** [`docs/m0_dataset_feasibility.md`](docs/m0_dataset_feasibility.md)  
@@ -16,7 +16,9 @@ Survival analysis, retention, and restricted-horizon customer lifetime value mod
 **M2 report:** [`docs/milestone_reports/m2_report.md`](docs/milestone_reports/m2_report.md)  
 **M3.A report:** [`docs/milestone_reports/m3a_report.md`](docs/milestone_reports/m3a_report.md)  
 **M3.B report:** [`docs/milestone_reports/m3b_report.md`](docs/milestone_reports/m3b_report.md)  
-**M3.C report:** [`docs/milestone_reports/m3c_report.md`](docs/milestone_reports/m3c_report.md)
+**M3.C report:** [`docs/milestone_reports/m3c_report.md`](docs/milestone_reports/m3c_report.md)  
+**M3 numerical review:** [`docs/milestone_reports/m3_numerical_review.md`](docs/milestone_reports/m3_numerical_review.md)  
+**M3 corrected report:** [`docs/milestone_reports/m3_corrected_report.md`](docs/milestone_reports/m3_corrected_report.md)
 
 ## Dataset and Usage Policy
 
@@ -34,7 +36,7 @@ This project is not affiliated with or endorsed by KKBox or Kaggle.
 
 ## Current milestone
 
-M3.C deeper evaluation and interpretation of the frozen M3.B survival models is complete (validation only; held-out reserved; no retraining). See [`docs/milestone_reports/m3c_report.md`](docs/milestone_reports/m3c_report.md). Upstream contracts: [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md), [`docs/milestone_reports/m3a_report.md`](docs/milestone_reports/m3a_report.md), [`docs/milestone_reports/m3b_report.md`](docs/milestone_reports/m3b_report.md).
+M3 corrected numerical optimization and experimental reproduction is complete (validation only; historical M3.B/C/numerical-review artifacts preserved; held-out reserved). See [`docs/milestone_reports/m3_corrected_report.md`](docs/milestone_reports/m3_corrected_report.md). Upstream contracts: [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md), [`docs/milestone_reports/m3a_report.md`](docs/milestone_reports/m3a_report.md), [`docs/milestone_reports/m3b_report.md`](docs/milestone_reports/m3b_report.md), [`docs/milestone_reports/m3c_report.md`](docs/milestone_reports/m3c_report.md).
 
 Empirical diagnostics require locally available competition files obtained under accepted Kaggle rules. Raw data are not redistributed by this repository.
 
@@ -45,6 +47,19 @@ Requires Python ≥ 3.11 and [`uv`](https://docs.astral.sh/uv/).
 ```bash
 uv sync --extra dev
 ```
+
+## Reproduce M3 corrected
+
+```bash
+uv run python scripts/run_m1a.py   # prerequisite
+uv run python scripts/run_m1b.py   # prerequisite
+uv run python scripts/run_m1c.py   # prerequisite
+uv run python scripts/run_m3a.py   # prerequisite
+# Optional historical comparisons: existing artifacts/m3b and data/interim/m3b
+uv run python scripts/run_m3_corrected.py
+```
+
+Writes aggregates and figures under `artifacts/m3_corrected/` and corrected models / validation survival predictions under `data/interim/m3_corrected/` (local; unpublished). Does not overwrite original M3.B/C artifacts.
 
 ## Reproduce M3.C
 

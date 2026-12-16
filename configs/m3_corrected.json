@@ -1,0 +1,101 @@
+{
+  "paths": {
+    "m3a_customers": "data/interim/m3a/survival_customers.parquet",
+    "m3a_km_pattern": "artifacts/m3a/km_daily_L{landmark}.json",
+    "m3a_validation_eval": "artifacts/m3a/validation_evaluation.json",
+    "m3b_interim_dir": "data/interim/m3b",
+    "m3b_artifacts_dir": "artifacts/m3b",
+    "m3b_primary_results": "artifacts/m3b/primary_results.json",
+    "m1c_landmarks_glob": "data/interim/m1c/landmarks_part_*.parquet",
+    "numerical_review_dir": "artifacts/m3_numerical_review",
+    "artifacts_dir": "artifacts/m3_corrected",
+    "figures_dir": "artifacts/m3_corrected/figures",
+    "interim_dir": "data/interim/m3_corrected",
+    "private_artifacts_dir": "artifacts/m3_corrected/private"
+  },
+  "analysis": {
+    "grace_period_days": 30,
+    "survival_horizon_days": 150,
+    "landmarks": {
+      "30": {"residual_max_day": 120},
+      "60": {"residual_max_day": 90}
+    },
+    "partitions": {
+      "initial_train": {"observation_cutoff": "2015-11-01"},
+      "validation": {"observation_cutoff": "2016-07-01"}
+    },
+    "held_out_partition": "held_out",
+    "regularization_C": [0.001, 0.01, 0.1, 1.0],
+    "random_seed": 20251215,
+    "validation_batch_customers": 4000,
+    "evaluation_residual_days": {
+      "30": [0, 60, 90, 120],
+      "60": [0, 30, 60, 90]
+    },
+    "calibration_checkpoints": {
+      "30": {"residual_day_0": 0, "H90": 60, "H120": 90, "H150": 120},
+      "60": {"residual_day_0": 0, "H90": 30, "H120": 60, "H150": 90}
+    },
+    "n_calibration_bins": 10,
+    "targeting_fractions": [0.05, 0.10, 0.20, 0.30],
+    "bootstrap_replicates": 1000,
+    "bootstrap_seed": 20251215,
+    "optimizer": {
+      "method": "L-BFGS-B",
+      "maxiter": 2000,
+      "gtol": 1e-7,
+      "ftol": 1e-14,
+      "batch_rows": 500000,
+      "drop_all_ones_r_known": true,
+      "drop_all_zero_columns": true,
+      "warm_start_ascending_C": true
+    },
+    "acceptance": {
+      "max_abs_intercept_grad_over_events": 0.001,
+      "max_feature_grad_inf_norm": 0.05,
+      "max_abs_r_known_coef": 1e-4,
+      "require_finite": true,
+      "objective_not_worse_than_prior_rel": 1e-6
+    },
+    "expected_validation_n": {"30": 62973, "60": 55224},
+    "expected_structured_validation_n": {"30": 56571, "60": 48208},
+    "structural_zero_hazard": false
+  },
+  "predictors": {
+    "temporal_static": ["remaining_entitlement_days"],
+    "full_additional": [
+      "observable_plan_days",
+      "observable_plan_list_price",
+      "observable_is_auto_renew",
+      "observable_plan_ambiguous",
+      "cum_observed_payment_amount_ntd",
+      "n_observed_payments",
+      "n_observed_transactions",
+      "last_eligible_payment_amount_ntd",
+      "mean_eligible_payment_amount_ntd",
+      "days_since_last_payment",
+      "days_since_last_transaction",
+      "n_cancel_events_observed",
+      "n_renewal_like_events_observed",
+      "had_observable_plan_change",
+      "registration_to_acquisition_days"
+    ],
+    "categorical": ["observable_plan_days"],
+    "boolean": ["observable_plan_ambiguous", "had_observable_plan_change"],
+    "numeric": [
+      "remaining_entitlement_days",
+      "observable_plan_list_price",
+      "observable_is_auto_renew",
+      "cum_observed_payment_amount_ntd",
+      "n_observed_payments",
+      "n_observed_transactions",
+      "last_eligible_payment_amount_ntd",
+      "mean_eligible_payment_amount_ntd",
+      "days_since_last_payment",
+      "days_since_last_transaction",
+      "n_cancel_events_observed",
+      "n_renewal_like_events_observed",
+      "registration_to_acquisition_days"
+    ]
+  }
+}
