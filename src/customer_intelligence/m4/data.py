@@ -25,11 +25,16 @@ META_COLS = [
     "structured_comparator_eligible",
     "monetary_label_mature",
     "monetary_label_available_at_initial_fit",
+    "monetary_label_available_at_selection",
     "remaining_payments_ntd",
     "observed_payments_ntd",
     "total_h180_payments_ntd",
     "monetary_reconciliation_ok",
 ]
+
+# Cutoff-specific monetary availability (not administrative maturity alone).
+TRAIN_AVAILABILITY_COL = "monetary_label_available_at_initial_fit"
+VALIDATION_AVAILABILITY_COL = "monetary_label_available_at_selection"
 
 
 def connect(cfg: M4C1Config) -> duckdb.DuckDBPyConnection:
@@ -41,11 +46,11 @@ def connect(cfg: M4C1Config) -> duckdb.DuckDBPyConnection:
     return con
 
 
-def _availability_predicate(partition: str) -> str:
+def availability_column(partition: str) -> str:
     if partition == "initial_train":
-        return "monetary_label_available_at_initial_fit"
+        return TRAIN_AVAILABILITY_COL
     if partition == "validation":
-        return "monetary_label_mature"
+        return VALIDATION_AVAILABILITY_COL
     raise ValueError(f"Unsupported development partition: {partition}")
 
 
@@ -53,7 +58,6 @@ def load_development_landmarks(cfg: M4C1Config, con: duckdb.DuckDBPyConnection) 
     """Load F-eligible development rows for both landmarks; exclude held-out early."""
     glob = cfg.m1c_landmarks_glob
     feature_cols = ", ".join(BASE_FEATURE_NAMES)
-    meta = ", ".join(META_COLS)
     # BASE includes landmark_lifecycle_state which is also in META — select distinct.
     meta_only = [c for c in META_COLS if c not in BASE_FEATURE_NAMES]
     meta_sql = ", ".join(meta_only)
@@ -65,9 +69,10 @@ def load_development_landmarks(cfg: M4C1Config, con: duckdb.DuckDBPyConnection) 
     WHERE temporal_partition IN ('initial_train', 'validation')
       AND landmark_days IN (30, 60)
       AND remaining_payments_ntd IS NOT NULL
+      AND monetary_label_mature
       AND (
-        (temporal_partition = 'initial_train' AND monetary_label_available_at_initial_fit)
-        OR (temporal_partition = 'validation' AND monetary_label_mature)
+        (temporal_partition = 'initial_train' AND {TRAIN_AVAILABILITY_COL})
+        OR (temporal_partition = 'validation' AND {VALIDATION_AVAILABILITY_COL})
       )
     """
     df = con.execute(sql).df()
@@ -88,15 +93,12 @@ def slice_population(
     population: str,
 ) -> pd.DataFrame:
     """Return a copy of one population cell."""
-    avail = (
-        "monetary_label_available_at_initial_fit"
-        if partition == "initial_train"
-        else "monetary_label_mature"
-    )
+    avail = availability_column(partition)
     mask = (
         (df["temporal_partition"] == partition)
         & (df["landmark_days"] == landmark)
-        & df[avail]
+        & df[avail].astype(bool)
+        & df["monetary_label_mature"].astype(bool)
         & df["remaining_payments_ntd"].notna()
     )
     if population == "F":
