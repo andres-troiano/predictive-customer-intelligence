@@ -79,8 +79,14 @@ def ensure_s2b_sensitivity(
     L: int,
     keys: pd.DataFrame,
     frame_r: pd.DataFrame,
+    cache_dir: Path | None = None,
 ) -> dict[str, pd.DataFrame]:
-    """Reconstruct S2b-Temporal/KM via frozen regressor if missing; verify replay."""
+    """Reconstruct S2b-Temporal/KM via frozen regressor; cache under M4.E, not D2.
+
+    Reads frozen M4.D2 models and S2b-Full predictions for replay verification only.
+    Writes reconstructed sensitivity predictions exclusively to ``cache_dir``
+    (typically ``data/interim/m4/e/``). Never mutates authoritative D2 artifacts.
+    """
     out: dict[str, pd.DataFrame] = {}
     model = load_joblib(interim_d2 / f"s2b_model_L{L}.joblib")
     prep = load_joblib(interim_d2 / f"s2b_prep_L{L}.joblib")
@@ -88,7 +94,7 @@ def ensure_s2b_sensitivity(
     fr = keys[["msno", "landmark_days"]].merge(
         frame_r, on=["msno", "landmark_days"], how="left", validate="one_to_one"
     )
-    # Full replay check against persisted S2b-Full
+    # Full replay check against persisted S2b-Full (read-only)
     keys_s, S_full, _ = load_validation_survival_matrix(interim_m3, landmark=L, spec="full")
     al = fr[["msno", "landmark_days"]].merge(
         keys_s[["msno", "landmark_days", "row_index"]], on=["msno", "landmark_days"], how="left"
@@ -110,8 +116,9 @@ def ensure_s2b_sensitivity(
     )
     S_t = S_temp[al_t["row_index"].astype(int).to_numpy()]
     km = load_km_survival(m3a_artifacts, L)
+    out_dir = cache_dir if cache_dir is not None else interim_d2
     for name, Ssrc, km_c in (("S2b-Temporal", S_t, None), ("S2b-KM", None, km)):
-        path = interim_d2 / f"val_predictions_L{L}_{name.replace('-', '_')}.parquet"
+        path = out_dir / f"val_predictions_L{L}_{name.replace('-', '_')}.parquet"
         hat = marginalize_s2b(model, prep, fr, Ssrc, km_curve=km_c)
         # Verify conditional m_k identical to Full
         full_mk = marginalize_s2b(model, prep, fr, S_f)["m_k"]

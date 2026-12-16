@@ -198,6 +198,7 @@ def run_m4_e(cfg: M4EConfig) -> dict[str, Any]:
             L=L,
             keys=r_keys,
             frame_r=val_R,
+            cache_dir=interim,  # M4.E-owned cache; do not write into D2 interim
         )
         for k, v in s2b_sens.items():
             # Align to r_keys order
