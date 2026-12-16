@@ -1,0 +1,51 @@
+{
+  "paths": {
+    "m3a_customers": "data/interim/m3a/survival_customers.parquet",
+    "m3a_artifacts_dir": "artifacts/m3a",
+    "m3a_km_pattern": "artifacts/m3a/km_daily_L{landmark}.json",
+    "m3a_validation_eval": "artifacts/m3a/validation_evaluation.json",
+    "m3b_interim_dir": "data/interim/m3b",
+    "m3b_artifacts_dir": "artifacts/m3b",
+    "m3b_primary_results": "artifacts/m3b/primary_results.json",
+    "m1c_landmarks_glob": "data/interim/m1c/landmarks_part_*.parquet",
+    "artifacts_dir": "artifacts/m3c",
+    "figures_dir": "artifacts/m3c/figures",
+    "private_artifacts_dir": "artifacts/m3c/private"
+  },
+  "analysis": {
+    "grace_period_days": 30,
+    "survival_horizon_days": 150,
+    "landmarks": {
+      "30": {"residual_max_day": 120},
+      "60": {"residual_max_day": 90}
+    },
+    "partitions": {
+      "initial_train": {"observation_cutoff": "2015-11-01"},
+      "validation": {"observation_cutoff": "2016-07-01"}
+    },
+    "held_out_partition": "held_out",
+    "selected_C": {
+      "30": {"temporal": 0.01, "full": 0.001},
+      "60": {"temporal": 1.0, "full": 1.0}
+    },
+    "expected_validation_n": {"30": 62973, "60": 55224},
+    "expected_structured_validation_n": {"30": 56571, "60": 48208},
+    "calibration_checkpoints": {
+      "30": {"residual_day_0": 0, "H90": 60, "H120": 90, "H150": 120},
+      "60": {"residual_day_0": 0, "H90": 30, "H120": 60, "H150": 90}
+    },
+    "n_calibration_bins": 10,
+    "targeting_fractions": [0.05, 0.10, 0.20, 0.30],
+    "bootstrap_replicates": 1000,
+    "bootstrap_seed": 20251215,
+    "reproduction_sample_customers": 5000,
+    "reproduction_seed": 20251215,
+    "prediction_atol": 1e-8,
+    "metric_atol": 1e-8,
+    "near_one_threshold": 0.999,
+    "near_zero_threshold": 0.001,
+    "min_subgroup_n": 50,
+    "min_subgroup_events": 10,
+    "min_subgroup_nonevents": 10
+  }
+}
