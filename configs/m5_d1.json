@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0",
+  "milestone": "M5.D1",
+  "status": "post_hoc_exploratory_interpretation",
+  "analysis_label": "POST HOC / EXPLORATORY",
+  "paths": {
+    "m5_c_config": "configs/m5_c.json",
+    "m5_b_manifest": "artifacts/m5/b/prediction_freeze_manifest.json",
+    "m5_c_eval_spec": "artifacts/m5/c/evaluation_specification.json",
+    "m5_c_artifacts": "artifacts/m5/c",
+    "m5_c_frames_dir": "data/interim/m5/c",
+    "m5_b_survival_dir": "data/interim/m5/b/survival",
+    "m1c_landmarks_glob": "data/interim/m1c/landmarks_part_*.parquet",
+    "m3a_survival_customers": "data/interim/m3a/survival_customers.parquet",
+    "m3_corrected_interim": "data/interim/m3_corrected",
+    "m3a_artifacts": "artifacts/m3a",
+    "m3_corrected_primary": "artifacts/m3_corrected/primary_results.json",
+    "m4e_expire_detail": "artifacts/m4/e/targeted_review/expire_landmark_detail.json",
+    "m4f_plan_price": "artifacts/m4/f/error_concentration_plan_price_corrected.json",
+    "artifacts_dir": "artifacts/m5/d1",
+    "report_path": "docs/local/milestone_reports/m5d1_report.md",
+    "interpretation_path": "docs/local/reviews/m5_scientific_interpretation.md"
+  },
+  "validation_predictions": {
+    "B0": "data/interim/m4/c1/val_predictions_L{L}_B0.parquet",
+    "D1": "data/interim/m4/c1/val_predictions_L{L}_D1.parquet",
+    "D2": "data/interim/m4/c1/val_predictions_L{L}_D2.parquet",
+    "D3": "data/interim/m4/c2/val_predictions_L{L}_D3.parquet",
+    "Hybrid-S2a": "data/interim/m4/d2/val_predictions_L{L}_Hybrid_S2a.parquet",
+    "Hybrid-S2b": "data/interim/m4/d2/val_predictions_L{L}_Hybrid_S2b.parquet",
+    "B0-R": "data/interim/m4/c1/val_predictions_L{L}_B0_R.parquet",
+    "D2-R": "data/interim/m4/d2/val_predictions_L{L}_D2_R.parquet",
+    "S2a-Full": "data/interim/m4/d2/val_predictions_L{L}_S2a_Full.parquet",
+    "S2a-Temporal": "data/interim/m4/d2/val_predictions_L{L}_S2a_Temporal.parquet",
+    "S2a-KM": "data/interim/m4/d2/val_predictions_L{L}_S2a_KM.parquet",
+    "S2b-Full": "data/interim/m4/d2/val_predictions_L{L}_S2b_Full.parquet"
+  },
+  "expected_digests": {
+    "m5_b_manifest": "a68cb686ef0f201bd84e2917f4fa1baa434f09499cad624eabe5e65723780335",
+    "m5_c_eval_spec": "132f32a2aab5a7ab44ec7968ef31597c935fb089d4d40b4a345bd691977adca8"
+  },
+  "models": {
+    "F": ["B0", "D1", "D2", "D3", "Hybrid-S2a", "Hybrid-S2b"],
+    "R": ["B0-R", "D2-on-R", "D3-on-R", "D2-R", "S2a-Full", "S2b-Full"]
+  },
+  "contrasts": {
+    "F": [["D3", "D2"], ["Hybrid-S2a", "D2"], ["Hybrid-S2b", "D2"], ["Hybrid-S2a", "D3"], ["D2", "B0"], ["D1", "D2"]],
+    "R": [["S2a-Full", "D2-R"], ["S2b-Full", "S2a-Full"], ["S2a-Full", "D2-on-R"], ["D2-R", "D2-on-R"], ["S2b-Full", "D2-R"]]
+  },
+  "transition_models": ["B0", "D2", "D3", "Hybrid-S2a", "Hybrid-S2b"],
+  "transition_contrasts": [["D2", "B0"], ["D3", "D2"], ["Hybrid-S2a", "D2"], ["Hybrid-S2b", "D2"]],
+  "survival_sources": ["Full", "Temporal", "KM"],
+  "entitlement_bands": ["r_eq_0", "r_1_7", "r_8_15", "r_16_29", "r_eq_30", "r_gt_30"],
+  "acquisition_months_heldout": ["2016-07", "2016-08", "2016-09"],
+  "owner_approximations": {
+    "L60_R_minus_S_share_of_F": 0.117,
+    "L60_R_minus_S_share_of_D3_vs_D2_improvement": 0.921,
+    "L60_R_minus_S_share_of_HybridS2a_vs_D2_improvement": 0.90,
+    "L30_D2_any_transition_share_of_aggregate_signed_error": 0.65,
+    "L60_D2_any_transition_share_of_aggregate_signed_error": 0.72,
+    "Full_r_1_7_share_of_H150_gap_L30": 0.70,
+    "Full_r_1_7_share_of_H150_gap_L60": 0.70
+  },
+  "tolerances": {
+    "reconcile_rtol": 1e-9,
+    "reconcile_atol": 1e-6,
+    "identity_atol": 1e-9,
+    "tie_atol_squared_error": 1e-6,
+    "unstable_share_ratio": 0.1
+  },
+  "scope": {
+    "refit": false,
+    "recalibrate": false,
+    "new_predictions": false,
+    "new_bootstrap": false,
+    "confirmatory_tests": false,
+    "public_docs": false,
+    "commit_or_push": false
+  },
+  "resources": {
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "12GB"
+  }
+}
