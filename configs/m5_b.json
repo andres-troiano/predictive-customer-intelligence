@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "milestone": "M5.B",
+  "status": "held_out_inference_prediction_freeze",
+  "paths": {
+    "m5_a_config": "configs/m5_a.json",
+    "m4_freeze": "configs/m4_freeze.json",
+    "m5_a_manifest": "artifacts/m5/a/final_refit_manifest.json",
+    "m5_a_manifest_sha": "artifacts/m5/a/final_refit_manifest.sha256.json",
+    "m5_a_interim": "data/interim/m5/a",
+    "m5_a_artifacts": "artifacts/m5/a",
+    "m1c_landmarks_glob": "data/interim/m1c/landmarks_part_*.parquet",
+    "interim_dir": "data/interim/m5/b",
+    "artifacts_dir": "artifacts/m5/b",
+    "private_artifacts_dir": "artifacts/m5/b/private",
+    "report_path": "docs/local/milestone_reports/m5b_report.md",
+    "freeze_manifest": "artifacts/m5/b/prediction_freeze_manifest.json",
+    "freeze_lock": "artifacts/m5/b/FREEZE_COMPLETE.lock"
+  },
+  "held_out": {
+    "partition": "held_out",
+    "acquisition_start": "2016-07-01",
+    "acquisition_end": "2016-09-30",
+    "observation_end": "2017-03-31",
+    "landmarks_days": [30, 60],
+    "horizon_h180": 180,
+    "horizon_h150": 150
+  },
+  "expected_counts": {
+    "note": "Observable eligibility using monetary_label_mature (admin) + PIT R/S flags; not outcome-derived",
+    "30": {"F": 80799, "R": 79506, "S": 69565},
+    "60": {"F": 80799, "R": 71523, "S": 62081}
+  },
+  "survival_batch_customers": 4000,
+  "replay_sample_size": 64,
+  "replay_hash_mod": 9973,
+  "numerical_tolerances": {
+    "prediction_atol": 1e-10,
+    "prediction_rtol": 0.0,
+    "probability_atol": 1e-10,
+    "survival_atol": 1e-10
+  },
+  "scope": {
+    "held_out_outcome_access": false,
+    "performance_evaluation": false,
+    "model_reselection": false,
+    "m5_c_execution": false,
+    "m5_d_execution": false,
+    "public_documentation_changes": false
+  },
+  "resources": {
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "12GB"
+  }
+}
