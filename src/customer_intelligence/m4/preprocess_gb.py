@@ -14,6 +14,7 @@ from customer_intelligence.m4.features import (
     GB_PREDICTOR_NAMES,
     NUMERIC_FEATURES,
     TERNARY_FEATURES,
+    TERNARY_FEATURES_H150,
 )
 
 
@@ -25,6 +26,7 @@ class GBPreprocessor:
     categorical_cols: list[str] = field(
         default_factory=lambda: list(CATEGORICAL_FEATURES) + list(BOOLEAN_FEATURES) + list(TERNARY_FEATURES)
     )
+    predictor_names: list[str] | None = None
     # Codes: 0 = NA/missing, 1..K = train levels, K+1 = unseen
     vocab_: dict[str, dict[str, int]] = field(default_factory=dict)
     n_categories_: dict[str, int] = field(default_factory=dict)
@@ -38,7 +40,7 @@ class GBPreprocessor:
         self.n_fit_ = int(len(df))
         self.vocab_ = {}
         self.n_categories_ = {}
-        self.feature_names_ = list(GB_PREDICTOR_NAMES)
+        self.feature_names_ = list(self.predictor_names or GB_PREDICTOR_NAMES)
         self.categorical_feature_indices_ = []
 
         name_to_idx = {n: i for i, n in enumerate(self.feature_names_)}
@@ -108,7 +110,7 @@ def _label(col: str, x: Any) -> str:
         return "__NA__"
     if col in BOOLEAN_FEATURES:
         return "1" if bool(x) else "0"
-    if col in TERNARY_FEATURES:
+    if col in TERNARY_FEATURES or col in TERNARY_FEATURES_H150:
         return str(int(float(x)))
     if isinstance(x, (int, np.integer)):
         return str(int(x))

@@ -100,11 +100,26 @@ def add_derived_indicators(df: pd.DataFrame) -> pd.DataFrame:
     covers.loc[known_r] = (r.loc[known_r] >= (180 - L.loc[known_r])).astype(float)
     out["entitlement_covers_h180"] = covers
 
+    covers150 = pd.Series(np.nan, index=out.index, dtype=float)
+    covers150.loc[known_r] = (r.loc[known_r] >= (150 - L.loc[known_r])).astype(float)
+    out["entitlement_covers_h150"] = covers150
+
     plan30 = pd.Series(np.nan, index=out.index, dtype=float)
     known_p = plan.notna()
     plan30.loc[known_p] = (plan.loc[known_p] == 30).astype(float)
     out["observable_plan_is_30"] = plan30
     return out
+
+
+# H150 auxiliary model: replace H180 coverage with H150 coverage.
+GB_PREDICTOR_NAMES_H150 = [
+    n if n != "entitlement_covers_h180" else "entitlement_covers_h150"
+    for n in GB_PREDICTOR_NAMES
+]
+TERNARY_FEATURES_H150 = [
+    n if n != "entitlement_covers_h180" else "entitlement_covers_h150"
+    for n in TERNARY_FEATURES
+]
 
 
 def feature_inventory_frame(df: pd.DataFrame, *, partition: str, landmark: int) -> list[dict[str, Any]]:
