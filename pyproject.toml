@@ -12,6 +12,7 @@ dependencies = [
     "dbt-duckdb>=1.10.0,<1.12",
     "matplotlib>=3.11.2",
     "scipy>=1.17.1",
+    "scikit-learn>=1.9.1",
 ]
 
 [project.optional-dependencies]

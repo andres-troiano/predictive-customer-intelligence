@@ -1,0 +1,89 @@
+{
+  "paths": {
+    "m3a_interim_dir": "data/interim/m3a",
+    "m3a_artifacts_dir": "artifacts/m3a",
+    "m3a_customers": "data/interim/m3a/survival_customers.parquet",
+    "m3a_km_pattern": "artifacts/m3a/km_daily_L{landmark}.json",
+    "m3a_validation_eval": "artifacts/m3a/validation_evaluation.json",
+    "interim_dir": "data/interim/m3b",
+    "artifacts_dir": "artifacts/m3b",
+    "figures_dir": "artifacts/m3b/figures",
+    "private_artifacts_dir": "artifacts/m3b/private"
+  },
+  "analysis": {
+    "grace_period_days": 30,
+    "survival_horizon_days": 150,
+    "landmarks": {
+      "30": {"residual_max_day": 120},
+      "60": {"residual_max_day": 90}
+    },
+    "partitions": {
+      "initial_train": {"observation_cutoff": "2015-11-01"},
+      "validation": {"observation_cutoff": "2016-07-01"}
+    },
+    "held_out_partition": "held_out",
+    "evaluation_residual_days": {
+      "30": [0, 60, 90, 120],
+      "60": [0, 30, 60, 90]
+    },
+    "regularization_C": [0.001, 0.01, 0.1, 1.0],
+    "logistic_max_iter": 1000,
+    "logistic_tol": 1e-3,
+    "random_seed": 20251215,
+    "validation_batch_customers": 4000,
+    "km_metric_atol": 1e-8,
+    "structural_zero_hazard": false,
+    "structural_decision": "B",
+    "structural_rationale": "Lifecycle allows post-landmark cancellations to shorten expiration; d < r events are contractually possible. Training also shows nonzero d < r counts. Use temporal indicators as predictors; no hard zero-hazard."
+  },
+  "predictors": {
+    "temporal_static": ["remaining_entitlement_days"],
+    "temporal_derived": [
+      "residual_day",
+      "r_known",
+      "day_before_entitlement_end",
+      "day_equals_entitlement_end",
+      "day_after_entitlement_end"
+    ],
+    "full_additional": [
+      "observable_plan_days",
+      "observable_plan_list_price",
+      "observable_is_auto_renew",
+      "observable_plan_ambiguous",
+      "cum_observed_payment_amount_ntd",
+      "n_observed_payments",
+      "n_observed_transactions",
+      "last_eligible_payment_amount_ntd",
+      "mean_eligible_payment_amount_ntd",
+      "days_since_last_payment",
+      "days_since_last_transaction",
+      "n_cancel_events_observed",
+      "n_renewal_like_events_observed",
+      "had_observable_plan_change",
+      "registration_to_acquisition_days"
+    ],
+    "categorical": ["observable_plan_days"],
+    "boolean": [
+      "observable_plan_ambiguous",
+      "had_observable_plan_change"
+    ],
+    "numeric": [
+      "remaining_entitlement_days",
+      "observable_plan_list_price",
+      "observable_is_auto_renew",
+      "cum_observed_payment_amount_ntd",
+      "n_observed_payments",
+      "n_observed_transactions",
+      "last_eligible_payment_amount_ntd",
+      "mean_eligible_payment_amount_ntd",
+      "days_since_last_payment",
+      "days_since_last_transaction",
+      "n_cancel_events_observed",
+      "n_renewal_like_events_observed",
+      "registration_to_acquisition_days"
+    ]
+  },
+  "resources": {
+    "duckdb_threads": 4
+  }
+}

@@ -2,7 +2,7 @@
 
 Survival analysis, retention, and restricted-horizon customer lifetime value modeling for subscription customers.
 
-**Status:** M3.A complete; awaiting owner review before M3.B.  
+**Status:** M3.B complete; awaiting owner review before M3.C.  
 **Design:** [`docs/project_design.md`](docs/project_design.md)  
 **Evaluation protocol:** [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md)  
 **M0 protocol:** [`docs/m0_dataset_feasibility.md`](docs/m0_dataset_feasibility.md)  
@@ -14,7 +14,8 @@ Survival analysis, retention, and restricted-horizon customer lifetime value mod
 **M1.C report:** [`docs/milestone_reports/m1c_report.md`](docs/milestone_reports/m1c_report.md)  
 **M1 closure note:** [`docs/milestone_reports/m1_closure_note.md`](docs/milestone_reports/m1_closure_note.md)  
 **M2 report:** [`docs/milestone_reports/m2_report.md`](docs/milestone_reports/m2_report.md)  
-**M3.A report:** [`docs/milestone_reports/m3a_report.md`](docs/milestone_reports/m3a_report.md)
+**M3.A report:** [`docs/milestone_reports/m3a_report.md`](docs/milestone_reports/m3a_report.md)  
+**M3.B report:** [`docs/milestone_reports/m3b_report.md`](docs/milestone_reports/m3b_report.md)
 
 ## Dataset and Usage Policy
 
@@ -32,7 +33,7 @@ This project is not affiliated with or endorsed by KKBox or Kaggle.
 
 ## Current milestone
 
-M3.A survival foundation and train-only Kaplan–Meier baseline are complete (historical cutoffs; held-out reserved). See [`docs/milestone_reports/m3a_report.md`](docs/milestone_reports/m3a_report.md). Upstream contracts: [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md), [`docs/milestone_reports/m1_closure_note.md`](docs/milestone_reports/m1_closure_note.md), [`docs/milestone_reports/m2_report.md`](docs/milestone_reports/m2_report.md).
+M3.B nested discrete-time logistic hazard models (Temporal and Full) versus the frozen M3.A Kaplan–Meier baseline are complete (historical cutoffs; held-out reserved). See [`docs/milestone_reports/m3b_report.md`](docs/milestone_reports/m3b_report.md). Upstream contracts: [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md), [`docs/milestone_reports/m1_closure_note.md`](docs/milestone_reports/m1_closure_note.md), [`docs/milestone_reports/m2_report.md`](docs/milestone_reports/m2_report.md), [`docs/milestone_reports/m3a_report.md`](docs/milestone_reports/m3a_report.md).
 
 Empirical diagnostics require locally available competition files obtained under accepted Kaggle rules. Raw data are not redistributed by this repository.
 
@@ -43,6 +44,18 @@ Requires Python ≥ 3.11 and [`uv`](https://docs.astral.sh/uv/).
 ```bash
 uv sync --extra dev
 ```
+
+## Reproduce M3.B
+
+```bash
+uv run python scripts/run_m1a.py   # prerequisite
+uv run python scripts/run_m1b.py   # prerequisite
+uv run python scripts/run_m1c.py   # prerequisite
+uv run python scripts/run_m3a.py   # prerequisite
+uv run python scripts/run_m3b.py
+```
+
+Writes aggregates and figures under `artifacts/m3b/` and fitted models / validation survival predictions under `data/interim/m3b/` (local; unpublished).
 
 ## Reproduce M3.A
 
