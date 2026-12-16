@@ -53,11 +53,11 @@ Customer-level parquet/DuckDB outputs remain local and unpublished.
 | `is_cancel` | Source cancellation flag | Transaction date | Lifecycle input |
 | `membership_expire_date` | Expiration associated with the transaction | Transaction date | Entitlement input |
 | `entitlement_valid` | Expire parseable, $\ge$ txn date, and within configured bounds 2015-01-01 – 2030-12-31 | Transaction date | Update eligibility |
-| Episode `last_expire_date` | Current expire after updates | As reconstructed | State |
-| `effective_churn_date` | $E$: expire when not renewed within grace | Outcome | Target timing |
+| Episode `last_expire_date` | Current expiration date after updates | As reconstructed | State |
+| `effective_churn_date` | $E$: expiration date when not renewed within grace | Outcome | Target timing |
 | `confirmation_date` | $E + 30$ | Outcome | Ascertainment |
 | `landmark_lifecycle_state` | Acquisition-anchored observable state at landmark | End of landmark day (prefix) | Eligibility / diagnostics |
-| `remaining_entitlement_days` | $r$: acquisition-episode last expire minus landmark when observably active ($r = 0$ if expire equals landmark) | Landmark | Predictor (Temporal + Full) |
+| `remaining_entitlement_days` | $r$: acquisition-episode last expiration date minus landmark when observably active ($r = 0$ if expiration equals landmark) | Landmark | Predictor (Temporal + Full) |
 | `survival_risk_set_eligible` | Inclusive-active first-episode risk-set flag | Landmark | Eligibility |
 | `structured_comparator_eligible` | Risk set ∩ unambiguous observable 30-day plan | Landmark | Eligibility (planned CLV) |
 | `prefix_acquisition_anchor_unresolved` | Prefix-only unresolved acquisition entitlement | Landmark | Quality / exclusion |
@@ -68,7 +68,7 @@ Approved static / history predictors available at landmark $T$ (transaction pref
 
 | Field | Definition | Null semantics | Spec |
 |---|---|---|---|
-| `remaining_entitlement_days` | Days from landmark to observable acquisition-episode expire when active | Null if not active first-episode / expire missing | Temporal + Full |
+| `remaining_entitlement_days` | Days from landmark to observable acquisition-episode expiration when active | Null if not active first-episode / expiration missing | Temporal + Full |
 | `observable_plan_days` | Plan length from latest unambiguous entitlement update | Null if missing or same-day plan ambiguity | Full |
 | `observable_plan_list_price` | List price paired with observable plan | Null with plan | Full |
 | `observable_is_auto_renew` | Auto-renew flag from same update | Null with plan | Full |
@@ -126,4 +126,4 @@ Incomplete follow-up → null remaining target (never coerced zero). Field names
 
 ## 8. Extension notes
 
-When customer-value models are added, extend this dictionary with model-specific prediction columns and any new engineered monetary features, preserving the distinction between raw source columns, point-in-time predictors, eligibility flags, and evaluation labels. Do not add real customer examples.
+Monetary modeling fields in Section 7 follow the evaluation-protocol estimand. When customer-value models are implemented, model-specific prediction columns and engineered monetary features can be added here while preserving the distinction between raw source columns, point-in-time predictors, eligibility flags, and evaluation labels.

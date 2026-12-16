@@ -128,7 +128,7 @@ Implementation uses DuckDB with dbt for SQL models and Python for lifecycle reco
 | Customers (analytical population) | One `msno` | Acquisition and registration eligibility |
 | Subscription events | One deduplicated transaction | Lifecycle inputs |
 | Entitlement intervals | `(msno, episode_id, interval_id)` | Claimed coverage after updates |
-| Subscription episodes | `(msno, episode_id)` | Episode start, expire, churn, reactivation |
+| Subscription episodes | `(msno, episode_id)` | Episode start, expiration, churn, reactivation |
 | Customer landmarks | `(msno, landmark_days)` | Point-in-time features, eligibility, labels |
 | Survival customer table | `(msno, landmark_days)` | Residual outcomes + predictors for modeling |
 | Person-period training rows | `(msno, landmark_days, residual_day)` | Discrete-time likelihood expansion |

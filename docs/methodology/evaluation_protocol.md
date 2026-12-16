@@ -1,6 +1,6 @@
 # Temporal Evaluation Protocol
 
-At fixed ages after acquisition, the project asks two related questions: how likely is first-episode churn over the remaining days through day 150, and—separately, as a planned extension—how many recorded payments remain through day 180. This chapter states the experimental rules that make those questions well-defined: temporal partitions, landmarks and horizons, survival and monetary estimands, information availability, and metrics. Population and payment definitions appear in [Data Sources and Analytical Population](data_and_population.md); lifecycle and churn definitions appear in [Subscription Lifecycle Reconstruction](subscription_lifecycle.md); discrete-time model mathematics appear in [Discrete-Time Survival Modeling](survival_modeling.md).
+At fixed ages after acquisition, the project asks two related questions: how likely is first-episode churn over the remaining days through day 150, and—separately, as a planned extension—what total monetary amount of remaining eligible payments is recorded through day 180. This chapter states the experimental rules that make those questions well-defined: temporal partitions, landmarks and horizons, survival and monetary estimands, information availability, and metrics. Population and payment definitions appear in [Data Sources and Analytical Population](data_and_population.md); lifecycle and churn definitions appear in [Subscription Lifecycle Reconstruction](subscription_lifecycle.md); discrete-time model mathematics appear in [Discrete-Time Survival Modeling](survival_modeling.md).
 
 The protocol distinguishes **completed development evaluation** (training and validation under historical cutoffs) from **planned final held-out evaluation**. Held-out outcome distributions are reserved and are not reported here.
 
@@ -67,7 +67,7 @@ A customer enters the landmark survival risk set when all hold:
 1. Landmark date within observation.
 2. Reliable acquisition anchor.
 3. Observable first-acquisition-episode **active** entitlement at $T$.
-4. Expiration **on or after** $T$ (inclusive-active).
+4. Expiration date **on or after** $T$ (inclusive-active).
 
 Exclude grace-period, confirmed post-acquisition churn, subsequent-episode / reactivated tenure, and unresolved landmark states.
 

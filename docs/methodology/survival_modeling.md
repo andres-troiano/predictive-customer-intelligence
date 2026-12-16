@@ -1,8 +1,8 @@
 # Discrete-Time Survival Modeling for Subscription Churn
 
-At 30 and 60 days after acquisition, we estimate the probability that a customer remains in the original acquisition-episode tenure through each subsequent residual day up to acquisition age 150. Predictions use only information available at the landmark date, among customers who are observably entitled in that episode under the inclusive-active risk set. Evaluation rules appear in the [temporal evaluation protocol](evaluation_protocol.md); lifecycle definitions appear in [subscription lifecycle reconstruction](subscription_lifecycle.md). Quantitative validation results are reserved for a separate research chapter.
+At 30 and 60 days after acquisition, we estimate the probability that a customer remains in the original acquisition-episode tenure through each subsequent residual day up to acquisition age 150. Predictions use only information available at the landmark date, among customers who are observably entitled in that episode under the inclusive-active risk set. Evaluation rules appear in the [temporal evaluation protocol](evaluation_protocol.md); lifecycle definitions appear in [subscription lifecycle reconstruction](subscription_lifecycle.md). Quantitative validation results appear in [Predicting Subscription Churn with Discrete-Time Survival Models](../research/survival_results.md).
 
-The estimator used for current scientific results is an L2-regularized discrete-time logistic hazard model optimized with L-BFGS-B under a reduced parameterization that removes constant columns while preserving the intended regularization geometry. Historical alternative solvers are not the current scientific estimator.
+The estimator used for current scientific results is an L2-regularized discrete-time logistic hazard model optimized with L-BFGS-B under a reduced parameterization that removes constant columns while preserving the intended regularization geometry.
 
 ## 1. Prediction problem
 
@@ -47,7 +47,7 @@ Residual grids used in this project:
 | L30 | $d = 0,\ldots,120$ | 30 through 150 |
 | L60 | $d = 0,\ldots,90$ | 60 through 150 |
 
-Let $r_i$ denote **remaining entitlement** at the landmark: the difference in calendar days between the observable acquisition-episode expiration date at landmark $T$ and $T$ itself. Thus $r_i = 0$ corresponds to expiration on the landmark date. When the expire is missing or the customer is not observably active in the acquisition episode, $r_i$ is treated as missing for feature construction.
+Let $r_i$ denote **remaining entitlement** at the landmark: the difference in calendar days between the observable acquisition-episode expiration date at landmark $T$ and $T$ itself. Thus $r_i = 0$ corresponds to expiration on the landmark date. When the expiration date is missing or the customer is not observably active in the acquisition episode, $r_i$ is treated as missing for feature construction.
 
 ## 3. Hazard and survival reconstruction
 
@@ -99,14 +99,28 @@ Acquisition-anchored descriptive KM curves (cohort analysis) and landmark-condit
 
 ## 5. Person-period likelihood
 
-### 5.1 Expansion rule
+### 5.1 Expansion rule and outcome usability
 
-Each eligible training customer contributes Bernoulli person-day rows until the observed residual event day or the known event-free boundary:
+Each **usable** training customer contributes Bernoulli person-day rows until the observed residual event day or the last ascertainable event-free day:
 
-- **Event on day $k$:** outcomes $0$ on days $0,\ldots,k-1$, outcome $1$ on day $k$, then stop.
-- **Event-free through inclusive day $k$:** outcomes $0$ on days $0,\ldots,k$.
+- **Confirmed event on day $k$:** outcomes $0$ on days $0,\ldots,k-1$, outcome $1$ on day $k$, then stop.
+- **Event-free or right-censored through inclusive day $k$:** outcomes $0$ on days $0,\ldots,k$.
 
-Under the historical development cutoffs, H150 follow-up is complete for scored customers, so right censoring within the residual grid does not arise for those likelihood contributions. More generally, a customer known to be event-free only through day $k < D$ contributes the censored (event-free through $k$) product above and does not contribute person-days beyond $k$. Incomplete-grace and unresolved histories are excluded from usable likelihood contributions rather than treated as event-free through confirmation ([lifecycle chapter](subscription_lifecycle.md)).
+Outcome construction under observation cutoff $C_{\mathrm{obs}}$ distinguishes several cases ([lifecycle chapter](subscription_lifecycle.md)):
+
+| Case | Treatment |
+|---|---|
+| Hard unresolved history (unresolved acquisition anchor or invalid-expiration episode status) | Entire customer–landmark excluded (`outcome_usable = false`); not scored and not expanded |
+| Confirmed effective churn with confirmation date $\le C_{\mathrm{obs}}$ and residual duration in $0,\ldots,D$ | Usable event at that residual day |
+| Effective churn inside the residual window but still unconfirmed at $C_{\mathrm{obs}}$ (including some incomplete-grace cases) | If a positive event-free interval exists before the prospective effective date, usable **right-censored** observation through the last ascertainable event-free day; otherwise excluded (no positive follow-up) |
+| No confirmed residual event, and H150 is fully ascertainable under $C_{\mathrm{obs}}$ | Usable event-free through day $D$ |
+| No confirmed residual event, but follow-up ends before H150 | Usable right-censored observation through the last day permitted by the effective-event cutoff $\min(A+150,\ C_{\mathrm{obs}}-G)$ |
+
+Exclusion of an entire customer–landmark is therefore distinct from censoring at the last ascertainable event-free day. Incomplete grace is **not** treated as known event-free survival through confirmation; when usable, it contributes only through the censored (event-free) product above.
+
+Under the approved historical development cutoffs, every eligible initial-training and validation customer in the inclusive-active risk sets has complete H150 follow-up: usable outcomes are only confirmed events or event-free-through-H150 records (no early or unconfirmed censoring in those cohorts). The general right-censoring rules above remain part of the labeling contract for other cutoffs or populations.
+
+For the discrete-time likelihood with right-censored person-period rows, the standard working assumption is that, conditional on covariates observable at the landmark, censoring is independent of residual event time (non-informative censoring given $X$).
 
 ### 5.2 Synthetic illustration
 
@@ -176,7 +190,7 @@ Discrete-time logistic models are appropriate here because observations are cale
 | Cancel and renewal-like counts; observable plan change | | ✓ |
 | Registration-to-acquisition delay | | ✓ |
 
-Future expiration updates and realized future renewals are excluded from $X_i$ and $Z_i(d)$. The model **permits nonzero hazard before** the currently known expiration (no deterministic structural zero for $d < r_i$), because future cancels can shorten entitlement and because empirical risk before nominal expire is not identically zero.
+Future expiration updates and realized future renewals are excluded from $X_i$ and $Z_i(d)$. The model **permits nonzero hazard before** the currently known expiration (no deterministic structural zero for $d < r_i$), because future cancels can shorten entitlement and because empirical risk before the nominal expiration date is not identically zero.
 
 ## 7. Preprocessing
 
@@ -244,6 +258,4 @@ Ordinary Brier scores are valid here because development status through H150 is 
 - Many customers share identical observed feature patterns, which restricts the model’s ability to distinguish customers within those groups. Observed calibration errors among tied groups are an empirical finding; identical patterns do not by themselves imply miscalibration.
 - Temporal composition shifts between training and validation acquisition windows.
 - Discrimination can improve while absolute probabilities remain miscalibrated.
-- First-episode survival is not a complete model of remaining payments under reactivation and plan change; monetary models must confront that gap explicitly.
-
-Empirical magnitudes of these limitations belong in the survival results chapter, not in the methodological specification.
+- First-episode survival is not a complete model of remaining payments under reactivation and plan change; monetary models must confront that gap explicitly. Empirical magnitudes are reported in [Predicting Subscription Churn with Discrete-Time Survival Models](../research/survival_results.md).
