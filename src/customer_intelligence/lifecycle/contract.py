@@ -1,8 +1,8 @@
-"""M1.B lifecycle contract constants and documented vs assumed distinctions.
+"""Lifecycle contract constants and documented vs assumed distinctions.
 
-This module is the machine-readable companion to the contract narrative in
-`docs/milestone_reports/m1b_report.md`. It does not redefine M1.A monetary or
-Population C contracts.
+This module is the machine-readable companion to the public lifecycle narrative in
+`docs/methodology/subscription_lifecycle.md`. It does not redefine monetary or
+analytical-population payment rules.
 """
 
 from __future__ import annotations
