@@ -35,10 +35,12 @@ class M3CorrectedConfig:
 
     @property
     def m3b_interim_dir(self) -> Path:
+        """Historical M3.B interim dir (optional; comparison mode only)."""
         return self._p("m3b_interim_dir")
 
     @property
     def m3b_primary_results(self) -> Path:
+        """Historical M3.B primary metrics (optional; comparison mode only)."""
         return self._p("m3b_primary_results")
 
     @property
@@ -47,6 +49,7 @@ class M3CorrectedConfig:
 
     @property
     def numerical_review_dir(self) -> Path:
+        """Historical numerical-review aggregates (optional; comparison mode only)."""
         return self._p("numerical_review_dir")
 
     @property
