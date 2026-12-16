@@ -1,0 +1,49 @@
+{
+  "paths": {
+    "m1a_duckdb": "data/interim/m1a/m1a.duckdb",
+    "m1c_landmarks_glob": "data/interim/m1c/landmarks_part_*.parquet",
+    "m1b_lifecycle_parquet": "data/interim/m1b/int_customer_lifecycle.parquet",
+    "m1b_entitlement_parquet": "data/interim/m1b/int_entitlement_intervals.parquet",
+    "m1b_episodes_parquet": "data/interim/m1b/int_subscription_episodes.parquet",
+    "interim_dir": "data/interim/m4a",
+    "artifacts_dir": "artifacts/m4a",
+    "figures_dir": "artifacts/m4a/figures",
+    "private_artifacts_dir": "artifacts/m4a/private"
+  },
+  "provenance": {
+    "documented_observation_end": "2017-03-31",
+    "currency_documented": "NTD",
+    "end_of_day_convention": "inclusive_calendar_dates",
+    "reuses": [
+      "M1.A payment contract",
+      "M1.B acquisition-anchored lifecycle",
+      "M1.C landmarks with closure corrections",
+      "M2 structured eligibility and monetary maturity semantics"
+    ]
+  },
+  "analysis": {
+    "development_partitions": ["initial_train", "validation"],
+    "held_out_partition": "held_out",
+    "excluded_partitions": ["held_out", "outside_primary"],
+    "grace_period_days": 30,
+    "horizon_days": 180,
+    "survival_horizon_days": 150,
+    "landmarks_days": [30, 60],
+    "populations": ["full_monetary", "structured"],
+    "expected_counts": {
+      "initial_train": {"30": {"full_monetary": 51418, "structured": 28881}, "60": {"full_monetary": 51418, "structured": 20111}},
+      "validation": {"30": {"full_monetary": 63921, "structured": 56571}, "60": {"full_monetary": 63921, "structured": 48208}}
+    },
+    "percentiles": [1, 5, 10, 25, 50, 75, 90, 95, 99, 99.5, 99.9],
+    "concentration_fractions": [0.01, 0.05, 0.10, 0.20],
+    "high_value_quantiles": [0.95, 0.99, 0.995],
+    "payment_count_exact_bins": [0, 1, 2, 3, 4, 5, 6],
+    "top_exact_amounts": 15,
+    "skewness_convention": "fisher_sample_g1_bias_corrected_false",
+    "concentration_tie_rule": "sort_Y_desc_then_msno_asc; take first k=max(1,round(n*frac)) rows; report inclusive_threshold_Y as Y of last included row"
+  },
+  "resources": {
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "12GB"
+  }
+}
