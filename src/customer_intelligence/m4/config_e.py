@@ -31,7 +31,8 @@ class M4EConfig:
         return self.raw.get("resources", {})
 
 
-def load_m4_e_config(*, repo_root: Path | None = None) -> M4EConfig:
+def load_m4_e_config(*, repo_root: Path | None = None, config_path: Path | None = None) -> M4EConfig:
     root = repo_root or find_repo_root(Path.cwd())
-    raw = json.loads((root / "configs" / "m4_e.json").read_text())
+    path = config_path or (root / "configs" / "m4_e.json")
+    raw = json.loads(path.read_text())
     return M4EConfig(repo_root=root, raw=raw)

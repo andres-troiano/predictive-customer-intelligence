@@ -24,6 +24,7 @@ from customer_intelligence.m4.registry_e import (
     load_r_predictions,
     load_s_h150,
 )
+from customer_intelligence.m4.seeds_e import comparison_identifier, resolve_bootstrap_seed
 from customer_intelligence.m4.renewal import attach_survival_labels, residual_max_day
 from customer_intelligence.m4.review_e import (
     attainable_ranking_gain,
@@ -173,9 +174,11 @@ def run_m4_e_targeted_review(cfg: M4EConfig) -> dict[str, Any]:
     h150_boot: list[dict[str, Any]] = []
     calibration_bins: dict[str, Any] = {}
     d3_full = json.loads((art / "d3_occurrence_by_population.json").read_text())
-    # Official primary seeds (hash() of model labels is process-randomized; use frozen artifact)
-    official_primary = json.loads((art / "bootstrap_primary.json").read_text())
-    seed_by_label = {r["label"]: int(r["seed"]) for r in official_primary if "seed" in r}
+    # Official primary seeds from version-controlled manifest (not ignored bootstrap JSON)
+    from customer_intelligence.m4.seeds_e import frozen_comparison_seeds
+
+    seed_by_label = frozen_comparison_seeds()
+    official_primary = json.loads((art / "bootstrap_primary.json").read_text()) if (art / "bootstrap_primary.json").exists() else []
 
     f_by_L: dict[int, dict[str, pd.DataFrame]] = {}
     r_by_L: dict[int, dict[str, pd.DataFrame]] = {}
@@ -219,9 +222,8 @@ def run_m4_e_targeted_review(cfg: M4EConfig) -> dict[str, Any]:
                 seed=seed,
             )
             audit["seed_note"] = (
-                "Official primary bootstrap seeds are taken from bootstrap_primary.json because "
-                "Python hash() of strings is salted per process; formula seed+L*10+hash(a+b)%1000 "
-                "is not portable without PYTHONHASHSEED."
+                "Official primary bootstrap seeds are resolved from configs/m4_bootstrap_seeds.json "
+                "via seeds_e.resolve_bootstrap_seed (no Python hash(); no PYTHONHASHSEED dependence)."
             )
 
         # Primary comparisons + delta method (official frozen seeds)
@@ -232,7 +234,18 @@ def run_m4_e_targeted_review(cfg: M4EConfig) -> dict[str, Any]:
             ("S2b-Full", "S2a-Full", "R", yr, r_preds),
         ):
             label = f"L{L}: {a} vs {b} on {pop}"
-            seed_i = seed_by_label[label]
+            seed_i = resolve_bootstrap_seed(
+                label,
+                identifier=comparison_identifier(
+                    family="primary",
+                    landmark_days=L,
+                    model_a=a,
+                    model_b=b,
+                    population=pop,
+                ),
+                base_seed=seed,
+                offset=L * 10,
+            )
             row = _compare_pair(
                 label,
                 y,
@@ -242,15 +255,15 @@ def run_m4_e_targeted_review(cfg: M4EConfig) -> dict[str, Any]:
                 seed=seed_i,
                 family="primary",
             )
-            # Verify against frozen official bootstrap endpoints
-            off = next(r for r in official_primary if r["label"] == label)
-            row["matches_official_point"] = bool(
-                np.isclose(row["delta_rmse_point"], off["delta_rmse_point"], rtol=0, atol=1e-12)
-            )
-            row["matches_official_ci"] = bool(
-                np.isclose(row["bootstrap_ci95_low"], off["ci95_low"])
-                and np.isclose(row["bootstrap_ci95_high"], off["ci95_high"])
-            )
+            off = next((r for r in official_primary if r.get("label") == label), None)
+            if off is not None:
+                row["matches_official_point"] = bool(
+                    np.isclose(row["delta_rmse_point"], off["delta_rmse_point"], rtol=0, atol=1e-12)
+                )
+                row["matches_official_ci"] = bool(
+                    np.isclose(row["bootstrap_ci95_low"], off["ci95_low"])
+                    and np.isclose(row["bootstrap_ci95_high"], off["ci95_high"])
+                )
             primary_rows.append(row)
 
         # Near-zero detail for S2b vs S2a (official n=1000 seed; do not record indices)
@@ -260,7 +273,7 @@ def run_m4_e_targeted_review(cfg: M4EConfig) -> dict[str, Any]:
             r_preds["S2b-Full"]["prediction_scored"].to_numpy(dtype=float),
             r_preds["S2a-Full"]["prediction_scored"].to_numpy(dtype=float),
             n_boot=n_boot,
-            seed=seed_by_label[nz_label],
+            seed=resolve_bootstrap_seed(nz_label, identifier="m4|primary|L"+str(L)+"|H180|R|S2b-Full|S2a-Full", base_seed=seed, offset=L * 10),
             record_indices=False,
         )
         signs = bootstrap_sign_counts(ref_nz["boots"])
@@ -533,58 +546,36 @@ def run_m4_e_targeted_review(cfg: M4EConfig) -> dict[str, Any]:
             "note": "Top-k ranked by |e| with msno tie-break; plan/price SSE shares are overlapping",
         }
 
-        # Subsequent plan/price change SSE shares (M4.A-style window to evaluation_horizon_end)
+        # Subsequent plan/price change SSE shares (corrected H180 window = A+180)
         try:
-            tx_path = str(cfg.repo_root / "data/interim/m1a/transactions_raw.parquet")
-            chg = duckdb.connect().execute(
-                f"""
-                WITH cust AS (
-                  SELECT CAST(msno AS VARCHAR) AS msno,
-                         landmark_date,
-                         evaluation_horizon_end_date AS h180_end,
-                         observable_plan_days AS plan0,
-                         observable_plan_list_price AS price0
-                  FROM read_parquet('{cfg.path("m1c_landmarks_glob")}')
-                  WHERE temporal_partition='validation' AND landmark_days={L}
-                    AND remaining_payments_ntd IS NOT NULL AND monetary_label_mature
-                ),
-                pays AS (
-                  SELECT CAST(msno AS VARCHAR) AS msno,
-                         MAKE_DATE(
-                           transaction_date // 10000,
-                           (transaction_date // 100) % 100,
-                           transaction_date % 100
-                         ) AS pay_date,
-                         payment_plan_days,
-                         plan_list_price
-                  FROM read_parquet('{tx_path}')
-                  WHERE transaction_date IS NOT NULL
-                    AND is_cancel = 0
-                    AND actual_amount_paid > 0
-                )
-                SELECT c.msno,
-                       MAX(CASE
-                         WHEN p.payment_plan_days IS NOT NULL AND c.plan0 IS NOT NULL
-                              AND p.payment_plan_days <> c.plan0 THEN 1 ELSE 0 END) AS plan_chg,
-                       MAX(CASE
-                         WHEN p.plan_list_price IS NOT NULL AND c.price0 IS NOT NULL
-                              AND p.plan_list_price <> c.price0 THEN 1 ELSE 0 END) AS price_chg,
-                       MAX(CASE
-                         WHEN p.payment_plan_days IS NOT NULL AND c.plan0 IS NOT NULL
-                              AND p.payment_plan_days > c.plan0 THEN 1 ELSE 0 END) AS longer_plan
-                FROM cust c
-                LEFT JOIN pays p
-                  ON c.msno = p.msno
-                 AND p.pay_date > c.landmark_date
-                 AND p.pay_date <= c.h180_end
-                GROUP BY 1
-                """
-            ).fetchdf()
-            chg["msno"] = chg["msno"].astype(str)
+            from customer_intelligence.m4.plan_price_reconcile import subsequent_change_flags_f
+
+            chg = subsequent_change_flags_f(
+                repo_root=cfg.repo_root,
+                landmarks_glob=str(cfg.path("m1c_landmarks_glob")),
+                landmark_days=L,
+            )
             m = f_preds["D2"][["msno"]].merge(chg, on="msno", how="left")
             pred = f_preds["D2"]["prediction_scored"].to_numpy(dtype=float)
             err2 = (pred - yf) ** 2
             tot = float(np.sum(err2))
+            # Legacy incorrect shares (for old→new documentation only)
+            concentration_ext[str(L)]["legacy_incorrect_shares_note"] = (
+                "Pre-M4.F review used evaluation_horizon_end_date (~A+150) and raw paid "
+                "non-cancel filters; corrected values below use A+180 + int_payment_events."
+            )
+            concentration_ext[str(L)]["legacy_incorrect_shares"] = {
+                "30": {
+                    "subsequent_plan_change": {"n": 2113, "share_customers": 0.03305642902958339, "share_sse_D2": 0.3766478302324947},
+                    "subsequent_price_change": {"n": 4090, "share_customers": 0.06398523177046667, "share_sse_D2": 0.41938544117317506},
+                    "transition_to_longer_plan": {"n": 1923, "share_customers": 0.030084009949781762, "share_sse_D2": 0.3739399738650976},
+                },
+                "60": {
+                    "subsequent_plan_change": {"n": 1382, "share_customers": 0.02162043772782028, "share_sse_D2": 0.3795678065624943},
+                    "subsequent_price_change": {"n": 3012, "share_customers": 0.047120664570329, "share_sse_D2": 0.41701414931813563},
+                    "transition_to_longer_plan": {"n": 1189, "share_customers": 0.018601085715179676, "share_sse_D2": 0.37485002770443787},
+                },
+            }.get(str(L))
             for col, key in (
                 ("plan_chg", "subsequent_plan_change"),
                 ("price_chg", "subsequent_price_change"),
@@ -598,13 +589,13 @@ def run_m4_e_targeted_review(cfg: M4EConfig) -> dict[str, Any]:
                     "overlapping_not_exclusive": True,
                     "population": "F",
                     "model_id": "D2",
+                    "definition": "full_subsequent_list_price_change_h180",
+                    "window": "(landmark_date, acquisition_date + 180 days]",
                 }
         except Exception as exc:  # noqa: BLE001
             concentration_ext[str(L)]["change_attribution_error"] = str(exc)
 
-        # H150 secondary bootstrap for RQ4 clarification (official seeds when present)
-        secondary = json.loads((art / "bootstrap_secondary.json").read_text())
-        seed_sec = {r["label"]: int(r["seed"]) for r in secondary if "seed" in r}
+        # H150 secondary bootstrap for RQ4 clarification (portable seeds)
         s150 = load_s_h150(cfg.path("d1_interim_dir"), L)
         ye = s150["S1-Full"]["y_early"].to_numpy(dtype=float)
         for a, b in (
@@ -615,7 +606,19 @@ def run_m4_e_targeted_review(cfg: M4EConfig) -> dict[str, Any]:
             ("S1-Full", "B0-150"),
         ):
             label = f"L{L}: {a} vs {b} on S H150"
-            seed_i = seed_sec.get(label, seed + 200 + L * 10 + (abs(hash(a + b)) % 1000))
+            seed_i = resolve_bootstrap_seed(
+                label,
+                identifier=comparison_identifier(
+                    family="secondary",
+                    landmark_days=L,
+                    model_a=a,
+                    model_b=b,
+                    population="S",
+                    horizon=150,
+                ),
+                base_seed=seed,
+                offset=200 + L * 10,
+            )
             h150_boot.append(
                 _compare_pair(
                     label,

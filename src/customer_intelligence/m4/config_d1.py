@@ -61,7 +61,8 @@ class M4D1Config:
         return M4C1Config(repo_root=self.repo_root, raw=raw)
 
 
-def load_m4_d1_config(*, repo_root: Path | None = None) -> M4D1Config:
+def load_m4_d1_config(*, repo_root: Path | None = None, config_path: Path | None = None) -> M4D1Config:
     root = repo_root or find_repo_root(Path.cwd())
-    raw = json.loads((root / "configs" / "m4_d1.json").read_text())
+    path = config_path or (root / "configs" / "m4_d1.json")
+    raw = json.loads(path.read_text())
     return M4D1Config(repo_root=root, raw=raw)

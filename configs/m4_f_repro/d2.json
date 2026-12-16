@@ -1,0 +1,81 @@
+{
+  "paths": {
+    "m1c_landmarks_glob": "data/interim/m1c/landmarks_part_*.parquet",
+    "m1a_duckdb": "data/interim/m1a/m1a.duckdb",
+    "m3a_artifacts_dir": "artifacts/m3a",
+    "m3_corrected_interim": "data/interim/m3_corrected",
+    "m3_corrected_artifacts": "artifacts/m3_corrected",
+    "m3a_survival_customers": "data/interim/m3a/survival_customers.parquet",
+    "c1_artifacts_dir": "artifacts/m4_f_repro/c1",
+    "c1_interim_dir": "data/interim/m4_f_repro/c1",
+    "c2_artifacts_dir": "artifacts/m4_f_repro/c2",
+    "c2_interim_dir": "data/interim/m4_f_repro/c2",
+    "d1_artifacts_dir": "artifacts/m4_f_repro/d1",
+    "d1_interim_dir": "data/interim/m4_f_repro/d1",
+    "interim_dir": "data/interim/m4_f_repro/d2",
+    "artifacts_dir": "artifacts/m4_f_repro/d2"
+  },
+  "analysis": {
+    "development_partitions": [
+      "initial_train",
+      "validation"
+    ],
+    "landmarks_days": [
+      30,
+      60
+    ],
+    "random_state": 20251216,
+    "gb_learning_rate": 0.05,
+    "gb_max_bins": 255,
+    "gb_grid": {
+      "max_iter": [
+        100,
+        300
+      ],
+      "max_leaf_nodes": [
+        7,
+        31
+      ],
+      "min_samples_leaf": [
+        50,
+        200
+      ],
+      "l2_regularization": [
+        0.0,
+        10.0
+      ]
+    },
+    "tie_rtol": 1e-09,
+    "tie_atol": 1e-12,
+    "expected_counts": {
+      "initial_train": {
+        "30": {
+          "F": 51418,
+          "R": 50210,
+          "S": 28881
+        },
+        "60": {
+          "F": 51418,
+          "R": 43008,
+          "S": 20111
+        }
+      },
+      "validation": {
+        "30": {
+          "F": 63921,
+          "R": 62973,
+          "S": 56571
+        },
+        "60": {
+          "F": 63921,
+          "R": 55224,
+          "S": 48208
+        }
+      }
+    }
+  },
+  "resources": {
+    "duckdb_threads": 4,
+    "duckdb_memory_limit": "12GB"
+  }
+}

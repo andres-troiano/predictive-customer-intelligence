@@ -14,6 +14,7 @@ import pandas as pd
 from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
 
 from customer_intelligence.m4.bootstrap_e import cross_landmark_d2_bootstrap, paired_delta_rmse_bootstrap
+from customer_intelligence.m4.seeds_e import comparison_identifier, resolve_bootstrap_seed
 from customer_intelligence.m4.calibration_e import monetary_equal_mass_calibration
 from customer_intelligence.m4.config import M4C1Config
 from customer_intelligence.m4.config_e import M4EConfig
@@ -303,7 +304,18 @@ def run_m4_e(cfg: M4EConfig) -> dict[str, Any]:
                 f_preds[a]["prediction_scored"].to_numpy(dtype=float),
                 f_preds[b]["prediction_scored"].to_numpy(dtype=float),
                 n_boot=n_boot,
-                seed=seed + L * 10 + hash(a + b) % 1000,
+                seed=resolve_bootstrap_seed(
+                    label,
+                    identifier=comparison_identifier(
+                        family="primary",
+                        landmark_days=L,
+                        model_a=a,
+                        model_b=b,
+                        population="F",
+                    ),
+                    base_seed=seed,
+                    offset=L * 10,
+                ),
             )
             res["label"] = label
             res["comparison"] = f"{a}_vs_{b}"
@@ -322,7 +334,18 @@ def run_m4_e(cfg: M4EConfig) -> dict[str, Any]:
                 r_preds[a]["prediction_scored"].to_numpy(dtype=float),
                 r_preds[b]["prediction_scored"].to_numpy(dtype=float),
                 n_boot=n_boot,
-                seed=seed + L * 10 + hash(a + b) % 1000,
+                seed=resolve_bootstrap_seed(
+                    label,
+                    identifier=comparison_identifier(
+                        family="primary",
+                        landmark_days=L,
+                        model_a=a,
+                        model_b=b,
+                        population="R",
+                    ),
+                    base_seed=seed,
+                    offset=L * 10,
+                ),
             )
             res["label"] = label
             res["comparison"] = f"{a}_vs_{b}"
@@ -340,16 +363,28 @@ def run_m4_e(cfg: M4EConfig) -> dict[str, Any]:
             ("D2-R", "D2", "R", r_preds, yr, "secondary"),
             ("S2b-Full", "D2-R", "R", r_preds, yr, "secondary"),
         ):
+            label = f"L{L}: {a} vs {b} on {pop}"
             res = paired_delta_rmse_bootstrap(
                 y,
                 preds[a]["prediction_scored"].to_numpy(dtype=float),
                 preds[b]["prediction_scored"].to_numpy(dtype=float),
                 n_boot=n_boot,
-                seed=seed + 100 + L * 10 + hash(a + b) % 1000,
+                seed=resolve_bootstrap_seed(
+                    label,
+                    identifier=comparison_identifier(
+                        family=fam,
+                        landmark_days=L,
+                        model_a=a,
+                        model_b=b,
+                        population=pop,
+                    ),
+                    base_seed=seed,
+                    offset=100 + L * 10,
+                ),
             )
             res.update(
                 {
-                    "label": f"L{L}: {a} vs {b} on {pop}",
+                    "label": label,
                     "comparison": f"{a}_vs_{b}",
                     "population": pop,
                     "landmark_days": L,
@@ -361,16 +396,29 @@ def run_m4_e(cfg: M4EConfig) -> dict[str, Any]:
         # H150 secondary
         ye = s150["S1-Full"]["y_early"].to_numpy(dtype=float)
         for a, b in (("S1-Full", "D2-150"), ("S1-Full", "S1-KM"), ("S1-Full", "S1-Temporal")):
+            label = f"L{L}: {a} vs {b} on S H150"
             res = paired_delta_rmse_bootstrap(
                 ye,
                 s150[a]["prediction_scored"].to_numpy(dtype=float),
                 s150[b]["prediction_scored"].to_numpy(dtype=float),
                 n_boot=n_boot,
-                seed=seed + 200 + L * 10 + hash(a + b) % 1000,
+                seed=resolve_bootstrap_seed(
+                    label,
+                    identifier=comparison_identifier(
+                        family="secondary",
+                        landmark_days=L,
+                        model_a=a,
+                        model_b=b,
+                        population="S",
+                        horizon=150,
+                    ),
+                    base_seed=seed,
+                    offset=200 + L * 10,
+                ),
             )
             res.update(
                 {
-                    "label": f"L{L}: {a} vs {b} on S H150",
+                    "label": label,
                     "comparison": f"{a}_vs_{b}",
                     "population": "S",
                     "horizon": 150,
@@ -387,16 +435,28 @@ def run_m4_e(cfg: M4EConfig) -> dict[str, Any]:
             ("S2a-Temporal", "D2-R"),
             ("S2b-Temporal", "D2-R"),
         ):
+            label = f"L{L}: {a} vs {b} on R (exploratory)"
             res = paired_delta_rmse_bootstrap(
                 yr,
                 r_preds[a]["prediction_scored"].to_numpy(dtype=float),
                 r_preds[b]["prediction_scored"].to_numpy(dtype=float),
                 n_boot=n_boot,
-                seed=seed + 300 + L * 10 + hash(a + b) % 1000,
+                seed=resolve_bootstrap_seed(
+                    label,
+                    identifier=comparison_identifier(
+                        family="exploratory",
+                        landmark_days=L,
+                        model_a=a,
+                        model_b=b,
+                        population="R",
+                    ),
+                    base_seed=seed,
+                    offset=300 + L * 10,
+                ),
             )
             res.update(
                 {
-                    "label": f"L{L}: {a} vs {b} on R (exploratory)",
+                    "label": label,
                     "comparison": f"{a}_vs_{b}",
                     "population": "R",
                     "landmark_days": L,
