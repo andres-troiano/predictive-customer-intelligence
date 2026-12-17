@@ -11,11 +11,15 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from customer_intelligence.m0.audit import run_m0_audit  # noqa: E402
-from customer_intelligence.m0.config import find_repo_root  # noqa: E402
+from customer_intelligence.script_cli import parse_no_args  # noqa: E402
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parse_no_args(description=__doc__, argv=argv)
+
+    from customer_intelligence.m0.audit import run_m0_audit
+    from customer_intelligence.m0.config import find_repo_root
+
     repo = find_repo_root(Path(__file__).resolve())
     result = run_m0_audit(repo_root=repo)
     summary_path = repo / "artifacts" / "m0" / "m0_run_summary.json"

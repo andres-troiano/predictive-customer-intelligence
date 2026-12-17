@@ -10,7 +10,6 @@ Optional historical comparison against original M3.B artifacts:
 
 from __future__ import annotations
 
-import argparse
 import json
 import sys
 from pathlib import Path
@@ -19,13 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from customer_intelligence.m0.config import find_repo_root  # noqa: E402
-from customer_intelligence.m3_corrected.config import load_m3_corrected_config  # noqa: E402
-from customer_intelligence.m3_corrected.historical_compare import (  # noqa: E402
-    HistoricalArtifactsMissing,
-    run_historical_comparison,
-)
-from customer_intelligence.m3_corrected.pipeline import run_m3_corrected  # noqa: E402
+from customer_intelligence.script_cli import make_parser  # noqa: E402
 
 
 def _compact_canonical(result: dict) -> dict:
@@ -54,7 +47,7 @@ def _compact_canonical(result: dict) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = make_parser(description=__doc__)
     parser.add_argument(
         "--config",
         type=Path,
@@ -82,6 +75,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(
             "use only one of --compare-historical / --compare-historical-only"
         )
+
+    from customer_intelligence.m0.config import find_repo_root
+    from customer_intelligence.m3_corrected.config import load_m3_corrected_config
+    from customer_intelligence.m3_corrected.historical_compare import (
+        HistoricalArtifactsMissing,
+        run_historical_comparison,
+    )
+    from customer_intelligence.m3_corrected.pipeline import run_m3_corrected
 
     if args.config is not None:
         cfg_path = args.config.expanduser().resolve()

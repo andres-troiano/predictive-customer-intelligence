@@ -11,12 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from customer_intelligence.lifecycle.config import load_m1b_config  # noqa: E402
-from customer_intelligence.lifecycle.pipeline import run_m1b  # noqa: E402
-from customer_intelligence.m0.config import find_repo_root  # noqa: E402
+from customer_intelligence.script_cli import parse_no_args  # noqa: E402
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parse_no_args(description=__doc__, argv=argv)
+
+    from customer_intelligence.lifecycle.config import load_m1b_config
+    from customer_intelligence.lifecycle.pipeline import run_m1b
+    from customer_intelligence.m0.config import find_repo_root
+
     repo = find_repo_root(Path(__file__).resolve())
     cfg = load_m1b_config(repo_root=repo)
     result = run_m1b(cfg)

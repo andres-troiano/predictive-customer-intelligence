@@ -13,27 +13,31 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from customer_intelligence.m0.config import find_repo_root  # noqa: E402
-from customer_intelligence.m4a.config import load_m4a_config  # noqa: E402
-from customer_intelligence.m4a.pipeline import run_m4a  # noqa: E402
-from customer_intelligence.m4.config import load_m4_c1_config  # noqa: E402
-from customer_intelligence.m4.config_c2 import load_m4_c2_config  # noqa: E402
-from customer_intelligence.m4.config_d1 import load_m4_d1_config  # noqa: E402
-from customer_intelligence.m4.config_d2 import load_m4_d2_config  # noqa: E402
-from customer_intelligence.m4.config_e import load_m4_e_config  # noqa: E402
-from customer_intelligence.m4.pipeline import run_m4_c1  # noqa: E402
-from customer_intelligence.m4.pipeline_c2 import run_m4_c2  # noqa: E402
-from customer_intelligence.m4.pipeline_d1 import run_m4_d1  # noqa: E402
-from customer_intelligence.m4.pipeline_d2 import run_m4_d2  # noqa: E402
-from customer_intelligence.m4.pipeline_e import run_m4_e  # noqa: E402
-from customer_intelligence.m4.pipeline_e_review import run_m4_e_targeted_review  # noqa: E402
+from customer_intelligence.script_cli import parse_no_args  # noqa: E402
 
 
 def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parse_no_args(description=__doc__, argv=argv)
+
+    from customer_intelligence.m0.config import find_repo_root
+    from customer_intelligence.m4.config import load_m4_c1_config
+    from customer_intelligence.m4.config_c2 import load_m4_c2_config
+    from customer_intelligence.m4.config_d1 import load_m4_d1_config
+    from customer_intelligence.m4.config_d2 import load_m4_d2_config
+    from customer_intelligence.m4.config_e import load_m4_e_config
+    from customer_intelligence.m4.pipeline import run_m4_c1
+    from customer_intelligence.m4.pipeline_c2 import run_m4_c2
+    from customer_intelligence.m4.pipeline_d1 import run_m4_d1
+    from customer_intelligence.m4.pipeline_d2 import run_m4_d2
+    from customer_intelligence.m4.pipeline_e import run_m4_e
+    from customer_intelligence.m4.pipeline_e_review import run_m4_e_targeted_review
+    from customer_intelligence.m4a.config import load_m4a_config
+    from customer_intelligence.m4a.pipeline import run_m4a
+
     repo = find_repo_root(Path(__file__).resolve())
     cfg_dir = repo / "configs" / "m4_f_repro"
     out = repo / "artifacts" / "m4" / "f"

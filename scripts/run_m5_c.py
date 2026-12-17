@@ -9,7 +9,6 @@ Usage:
 
 from __future__ import annotations
 
-import argparse
 import json
 import sys
 from pathlib import Path
@@ -18,15 +17,23 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from customer_intelligence.m0.config import find_repo_root  # noqa: E402
-from customer_intelligence.m5.config_c import load_m5_c_config  # noqa: E402
+from customer_intelligence.script_cli import make_parser  # noqa: E402
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
+def main(argv: list[str] | None = None) -> int:
+    ap = make_parser(description=__doc__)
     ap.add_argument("--stage", choices=["preflight", "evaluate", "report"], required=True)
-    ap.add_argument("--smoke-n-boot", type=int, default=None, help="engineering smoke run; outputs go to an isolated _smoke directory")
-    args = ap.parse_args()
+    ap.add_argument(
+        "--smoke-n-boot",
+        type=int,
+        default=None,
+        help="engineering smoke run; outputs go to an isolated _smoke directory",
+    )
+    args = ap.parse_args(argv)
+
+    from customer_intelligence.m0.config import find_repo_root
+    from customer_intelligence.m5.config_c import load_m5_c_config
+
     repo = find_repo_root(Path(__file__).resolve())
     cfg = load_m5_c_config(repo_root=repo)
     if args.stage == "preflight":
