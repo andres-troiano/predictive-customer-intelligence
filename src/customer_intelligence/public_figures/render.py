@@ -14,11 +14,11 @@ def load_figure_data(path: Path) -> dict[str, Any]:
         return json.load(f)
 
 
-def _save(fig, out_base: Path) -> None:
+def _save(fig, out_base: Path, **savefig_kwargs) -> None:
     out_base.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_base.with_suffix(".png"))
+    fig.savefig(out_base.with_suffix(".png"), **savefig_kwargs)
     try:
-        fig.savefig(out_base.with_suffix(".svg"))
+        fig.savefig(out_base.with_suffix(".svg"), **savefig_kwargs)
     except TypeError:
         pass
     import matplotlib.pyplot as plt
@@ -218,6 +218,7 @@ def render_experimental_timeline(data: dict[str, Any], out_dir: Path) -> None:
 def render_heldout_mse_skill_F(data: dict[str, Any], out_dir: Path) -> None:
     import matplotlib.pyplot as plt
     import numpy as np
+    from matplotlib.gridspec import GridSpec
 
     block = data["heldout_mse_skill_F"]
     style.apply_matplotlib_style()
@@ -226,10 +227,27 @@ def render_heldout_mse_skill_F(data: dict[str, Any], out_dir: Path) -> None:
     keys = [m["model_key"] for m in models]
     x = np.arange(len(names))
     width = 0.36
-    fig, ax = plt.subplots(figsize=style.FIGSIZE_WIDE)
+    # Dedicated legend column to the right of the plotting area (fully outside data)
+    fig = plt.figure(figsize=(style.FIG_WIDTH_IN + 1.2, 4.6))
+    gs = GridSpec(
+        1,
+        2,
+        figure=fig,
+        width_ratios=[1.0, 0.22],
+        wspace=0.05,
+        top=0.86,
+        bottom=0.18,
+        left=0.10,
+        right=0.98,
+    )
+    ax = fig.add_subplot(gs[0, 0])
+    ax_leg = fig.add_subplot(gs[0, 1])
+    ax_leg.axis("off")
+    all_skills: list[float] = []
     for offset, lm in enumerate((30, 60)):
         by_key = {m["model_key"]: m for m in block["landmarks"][str(lm)]}
         skills = [by_key[k]["mse_skill_percent"] for k in keys]
+        all_skills.extend(skills)
         bars = ax.bar(
             x + (offset - 0.5) * width,
             skills,
@@ -251,15 +269,28 @@ def render_heldout_mse_skill_F(data: dict[str, Any], out_dir: Path) -> None:
     ax.set_xticks(x)
     ax.set_xticklabels(names)
     ax.set_ylabel("Reduction in MSE vs. historical mean (%)")
-    ax.set_title("How much does each model reduce prediction error?")
-    ax.legend(frameon=False, loc="upper left")
+    ax.set_ylim(0, max(all_skills) * 1.12 + 1.0)
+    fig.suptitle(
+        "How much does each model reduce prediction error?",
+        fontsize=style.FONT_SIZE_TITLE,
+        y=0.96,
+    )
+    handles, labels_ = ax.get_legend_handles_labels()
+    ax_leg.legend(
+        handles,
+        labels_,
+        loc="center left",
+        frameon=False,
+        fontsize=style.FONT_SIZE_TICK,
+    )
     _fig_caption(
         fig,
         "Held-out full mature population (F); remaining payments through day 180. "
         "Historical-mean baseline skill is zero by definition and omitted from the chart.",
-        y=-0.08,
+        y=0.02,
     )
-    _save(fig, out_dir / "heldout_mse_skill_F")
+    # Avoid global savefig.bbox=tight collapsing the dedicated legend column
+    _save(fig, out_dir / "heldout_mse_skill_F", bbox_inches=None, pad_inches=0.15)
 
 
 def _forest_panel(
@@ -462,14 +493,14 @@ def render_segment_sse(data: dict[str, Any], out_dir: Path) -> None:
         for i, p in enumerate(ordered):
             v = p["sse_improvement_million_ntd2"]
             share = p["population_share"] * 100.0
+            share_txt = f"{share:.1f}% of F"
             if abs(v) < 0.05:
-                txt = "0"
-                ax.text(4.0, i, txt, ha="left", va="center", fontsize=7.5)
+                ax.text(4.0, i, f"0  ({share_txt})", ha="left", va="center", fontsize=7.5)
             elif v >= 0:
                 ax.text(
                     v + 6.0,
                     i,
-                    f"{v:+.1f}M  ({share:.0f}% of F)",
+                    f"{v:+.1f}M  ({share_txt})",
                     ha="left",
                     va="center",
                     fontsize=7.5,
@@ -479,7 +510,7 @@ def render_segment_sse(data: dict[str, Any], out_dir: Path) -> None:
                 ax.text(
                     4.0,
                     i,
-                    f"{v:+.1f}M  ({share:.0f}% of F)",
+                    f"{v:+.1f}M  ({share_txt})",
                     ha="left",
                     va="center",
                     fontsize=7.5,
@@ -494,8 +525,8 @@ def render_segment_sse(data: dict[str, Any], out_dir: Path) -> None:
     )
     _fig_caption(
         fig,
-        "Post-hoc. Mutually exclusive segments: S ⊆ R ⊆ F (structured monthly plans; "
-        "risk set; full mature). Positive favors the first model. Hybrid matches Direct "
+        "Post-hoc. Populations nest as S ⊆ R ⊆ F; plotted bars are the mutually exclusive "
+        "parts F∖R, R∖S, and S. Positive favors the first model. Hybrid matches Direct "
         "boosting outside R (exact zero on F∖R). Day 30 gains concentrate in large S; "
         "Day 60 gains concentrate disproportionately in smaller R∖S.",
         y=-0.02,

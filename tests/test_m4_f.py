@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from customer_intelligence.m4.seeds_e import (
     comparison_identifier,
@@ -90,6 +91,12 @@ def test_cross_process_seed_derivation_independent_of_pythonhashseed():
 
 
 def test_freeze_manifest_schema_and_ridge_lambda():
+    selected = REPO / "artifacts/m4/c1/selected_models.json"
+    if not selected.is_file():
+        pytest.skip(
+            "Development M4 selected-model artifacts not present in this checkout "
+            "(required to assemble the freeze manifest from historical fits)."
+        )
     freeze = build_m4_freeze_manifest(REPO)
     assert freeze["schema_version"] == "1.0"
     assert freeze["horizons"]["primary_monetary"] == 180
@@ -114,6 +121,12 @@ def test_version_controlled_seed_manifest_exists():
 def test_plan_price_reconciliation_subset_property():
     recon = REPO / "artifacts/m4/f/plan_price_reconciliation.json"
     if not recon.exists():
+        duck = REPO / "data/interim/m1a/m1a.duckdb"
+        if not duck.is_file():
+            pytest.skip(
+                "Neither plan_price_reconciliation.json nor interim M1A DuckDB is "
+                "present; cannot rebuild reconciliation without licensed interim data."
+            )
         from customer_intelligence.m4.plan_price_reconcile import run_plan_price_reconciliation
 
         run_plan_price_reconciliation(

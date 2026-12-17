@@ -102,13 +102,12 @@ Nine primary paired RMSE contrasts use 10,000 customer bootstraps with Bonferron
 
 ```bash
 uv sync --extra dev
-# Place Kaggle extracts under data/raw/kkbox/ (see reproducibility guide)
-uv run python scripts/run_m1a.py
-uv run python scripts/run_m1b.py
-uv run python scripts/run_m1c.py
+uv run pytest -q   # synthetic fixtures; no KKBox data required
+# Place Kaggle extracts under data/raw/kkbox/ only if rebuilding analyses
+# (see docs/reproducibility.md for the full sequence and what is verified)
 ```
 
-Stack: Python ≥3.11, `uv`, DuckDB/dbt, pandas, NumPy, SciPy, scikit-learn, matplotlib. Later stages cover survival modeling, monetary fitting, held-out inference, and evaluation. Public figures: `uv run python scripts/render_public_figures.py --stage all`. Licensed KKBox Competition Data must be obtained independently. Customer-level predictions remain local.
+Stack: Python ≥3.11, `uv`, DuckDB/dbt, pandas, NumPy, SciPy, scikit-learn, matplotlib. Full experimental stages (data construction through held-out evaluation) are documented in [Reproducibility](docs/reproducibility.md). Public figures ship as PNG/SVG under `docs/figures/`; regenerating them from aggregates uses `uv run python scripts/render_public_figures.py --stage all`. Licensed KKBox Competition Data must be obtained independently. Customer-level predictions and evaluation artifacts remain local.
 
 ## Dataset attribution
 

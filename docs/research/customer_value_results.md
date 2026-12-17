@@ -132,7 +132,7 @@ At Day 60, **7.9%** of customers subsequently changed plan or price within \((T,
 
 ![Exploratory signed segment contributions to SSE reduction versus direct boosting.](../figures/segment_sse_contributions.png)
 
-*Post-hoc. Segments \(S\subseteq R\subseteq F\) are mutually exclusive as \(S\), \(R\setminus S\), and \(F\setminus R\). Positive favors the first-named model.*
+*Post-hoc. Populations nest as \(S\subseteq R\subseteq F\); plotted bars are the mutually exclusive parts \(F\setminus R\), \(R\setminus S\), and \(S\). Positive favors the first-named model.*
 
 At Day 30, \(\mathrm{S}\) is 86.1% of \(\mathrm{F}\) and accounts for 79.7% of the D3−D2 SSE improvement—a large total share that need not be disproportionate per customer. At Day 60, \(\mathrm{R}\setminus\mathrm{S}\) is 11.7% of \(\mathrm{F}\) but accounts for 92.1% of D3−D2 and 89.8% of Hybrid-S2a−D2 SSE improvements. This landmark pattern is distinct from the P6 validation-to-held-out reversal.
 
