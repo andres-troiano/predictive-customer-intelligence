@@ -1,56 +1,52 @@
 # Reproducing the Analysis
 
-This guide describes what an external reader can install, test, and (with independently obtained data) attempt to re-run. Methodological definitions appear in the [methodology chapters](methodology/data_and_population.md). Aggregate findings are summarized in the [research chapters](research/customer_value_results.md).
+This guide covers environment setup, licensed data acquisition, automated tests, and the scientific pipeline entry points that support the published results. Method definitions appear in the [methodology chapters](methodology/data_and_population.md). Aggregate findings are summarized in the [research chapters](research/customer_value_results.md).
 
-Executable script names retain internal stage identifiers as technical entry points; they are not a required reading order for the scientific narrative.
+## Scope
 
-## A. What you get after cloning
+The original scientific evaluation was completed in this project. The published repository includes source code, frozen configurations, tests, documentation, and figures.
 
-| Included in a public clone | Not included (local / licensed / gitignored) |
+Installation and data-independent automated tests were verified in an isolated release candidate (**332 passed**, **14 skipped**, no failures after data-dependent skips). The original evaluation used Python 3.11.14; that isolated install/test environment used Python 3.14.2.
+
+Prediction freezes use historical digest safeguards. Under the current configuration, a newly generated independent freeze will not satisfy the archived expected-digest gate. Full independent end-to-end reproduction has not been verified. Do not bypass freeze locks or integrity checks.
+
+## Repository contents
+
+| Included after cloning | Not redistributed (local / licensed / gitignored) |
 |---|---|
 | Source code, configs, tests, public documentation | Licensed KKBox Competition Data under `data/raw/` |
 | Public PNG/SVG figures under `docs/figures/` | Interim DuckDB/Parquet, fitted models, customer-level predictions |
-| Locked dependency file `uv.lock` | Aggregate evaluation JSON under `artifacts/m5/` (and most of `artifacts/`) |
-| Placeholder `.gitkeep` trees under `artifacts/` | Private reports under `docs/local/` |
-| | Curated chart-ready `artifacts/public_figures/figure_data.json` |
+| Locked dependencies in `uv.lock` | Aggregate evaluation JSON under most of `artifacts/` |
+| Placeholder `.gitkeep` trees under `artifacts/` | Private local notes under `docs/local/` |
+| | Curated chart JSON `artifacts/public_figures/figure_data.json` |
 
-Published chapters cite held-out aggregates from a completed evaluation. Rebuilding those aggregates requires licensed data and a long sequential pipeline (below). **Byte-identical recreation of the archived prediction-freeze digest is not claimed.**
-
-## B. Two verification modes (do not confuse them)
-
-| Mode | Intent | What matches |
-|---|---|---|
-| **Archived-experiment verification** | Confirm that preserved local freeze files still match owner-recorded digests | Exact SHA-256 of historical M5.B/C artifacts |
-| **Independent reproduction** | Re-run the frozen *procedure* on freshly obtained data in an empty workspace | Scientific protocol and safeguards; new freeze digests will differ |
-
-The evaluation config currently embeds an **owner-expected** M5.B manifest digest used as an outcome-access gate for archived verification. An independent new freeze will not match that historical digest by design. Do not delete or bypass an existing `FREEZE_COMPLETE.lock` to “force” a match.
-
-## C. Requirements
+## Requirements
 
 | Requirement | Detail |
 |---|---|
-| Python | ≥ 3.11 (isolated release-candidate tests used CPython 3.14 via `uv`) |
+| Python | ≥ 3.11 |
 | Environment manager | [`uv`](https://docs.astral.sh/uv/) |
-| Core libraries | Declared in `pyproject.toml` / locked in `uv.lock` |
+| Libraries | Declared in `pyproject.toml` / locked in `uv.lock` |
 | Dev tests | `pytest` via `uv sync --extra dev` |
-| OS | Developed on macOS; other Unix-like systems expected to work with the same Python stack |
 
-**Resources (approximate, development machine; not a universal guarantee):**
+**Approximate wall times on the original development machine (hardware-dependent):**
 
-| Stage | Approximate wall time | Notes |
-|---|---|---|
-| Payment foundation (`run_m1a`) | ~0.5 min | Full pinned inputs |
-| Lifecycle (`run_m1b`) | ~9 min | Full population reconstruction |
-| Landmarks (`run_m1c`) | minutes-scale | Depends on hardware |
-| Survival tables + KM (`run_m3a`) | ~1 min | |
-| Corrected survival models (`run_m3_corrected`) | ~20 min | Verified end-to-end from earlier survival inputs in this project |
-| Monetary development fits (`run_m4_*`) | tens of minutes to hours | Depends on stage and hardware |
-| Final refit / held-out inference / evaluation (`run_m5_*`) | hours-scale when executed fully | 10,000 bootstrap replicates in the reported evaluation |
-| Peak memory | Multi-GB | Sparse designs; 16 GB class machines used in development |
+| Stage | Approximate wall time |
+|---|---|
+| Payment foundation (`run_m1a`) | ~0.5 min |
+| Lifecycle (`run_m1b`) | ~9 min |
+| Landmarks (`run_m1c`) | minutes-scale |
+| Survival tables + KM (`run_m3a`) | ~1 min |
+| Corrected survival models (`run_m3_corrected`) | ~20 min |
+| Monetary development fits (`run_m4_*`) | tens of minutes to hours |
+| Final pooled refit (`run_m5_a`) | ~1,113 s |
+| Held-out inference (`run_m5_b`) | ~31 s |
+| Evaluation preflight (`run_m5_c --stage preflight`) | ~21 s |
+| Full held-out evaluation (`run_m5_c --stage evaluate`) | ~143 s |
 
-Storage: several GB for interim Parquet/DuckDB under `data/interim/` plus ~2 GB class raw extracts.
+The measured final refit, inference, preflight, and evaluation stages sum to about **22 minutes** on that machine, excluding upstream workflows and optional diagnostics. Peak memory is multi-GB; storage needs several GB under `data/interim/` plus roughly 2 GB for raw extracts.
 
-## D. Dataset acquisition
+## Dataset acquisition
 
 1. Create or sign in to a [Kaggle](https://www.kaggle.com/) account.
 2. Open the [WSDM – KKBox's Churn Prediction Challenge](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge) and accept the competition rules.
@@ -67,29 +63,27 @@ kaggle competitions download -c kkbox-churn-prediction-challenge -p data/raw/kkb
 
 Expected uncompressed files: `transactions.csv`, `transactions_v2.csv`, `members_v3.csv`.
 
-The dataset remains subject to its original usage restrictions and is not covered by any software license of this repository. Do not redistribute Competition Data.
+Competition Data remain under their original usage restrictions and are not covered by any software license of this repository. Do not redistribute them.
 
-## E. Environment setup
+## Environment and tests
 
 ```bash
 uv sync --extra dev
-# Optional lock verification (does not rewrite uv.lock):
-uv lock --check
-```
-
-Optional: set `MPLCONFIGDIR` to a writable directory if matplotlib cache warnings appear in restricted environments.
-
-## F. Automated tests without KKBox data
-
-```bash
+uv lock --check    # optional; does not rewrite uv.lock
 uv run pytest -q
 ```
 
-Most tests use synthetic fixtures under `tests/fixtures/` and do **not** require licensed files. On a clean public checkout, tests that need raw extracts or historical scientific artifacts **skip** with an explicit reason rather than failing. Tests that *do* see local data/artifacts continue to assert against them.
+Most tests use synthetic fixtures under `tests/fixtures/` and do not require licensed files. On a clean checkout without raw data or archived scientific artifacts, those data-dependent checks **skip** with an explicit reason. When local data or artifacts are present, the same tests continue to assert against them.
 
-**Verified (isolated release-candidate environment, no raw data / no scientific artifacts):** installation from `uv.lock`, package imports resolving inside the candidate, and the automated suite green with skips for data-dependent checks. See the private M5.D3 audit report for counts and platform details.
+In the isolated release candidate (no raw data, no scientific artifacts): **332 passed**, **14 skipped**, no failures.
 
-## G. Foundational data construction
+Optional: set `MPLCONFIGDIR` to a writable directory if matplotlib cache warnings appear in restricted environments.
+
+## Scientific pipeline entry points
+
+Script names retain internal stage identifiers as executable entry points. Stages are sequential: later scripts read interim outputs from earlier ones. Rebuilding published aggregates requires licensed data and the full upstream chain; the command sequence below is **not** claimed as immediately executable from a bare clone without that work.
+
+### Data construction
 
 ```bash
 uv run python scripts/run_m1a.py
@@ -97,7 +91,7 @@ uv run python scripts/run_m1b.py
 uv run python scripts/run_m1c.py
 ```
 
-## H. Survival modeling (corrected estimator)
+### Survival (corrected estimator)
 
 Canonical results use the corrected L-BFGS-B discrete-time logistic hazard path—not the historical SAGA experiments.
 
@@ -106,9 +100,7 @@ uv run python scripts/run_m3a.py
 uv run python scripts/run_m3_corrected.py
 ```
 
-Primary aggregate outputs land under `artifacts/m3_corrected/` (gitignored). Fitted objects and customer-level predictions remain under `data/interim/` (local).
-
-## I. Monetary modeling (development)
+### Monetary development
 
 ```bash
 uv run python scripts/run_m4a.py
@@ -119,9 +111,11 @@ uv run python scripts/run_m4_d2.py
 uv run python scripts/run_m4_e.py
 ```
 
-These stages write under `artifacts/m4*/` and `data/interim/m4*/` (gitignored). They support development selection; they do not replace the final held-out evaluation.
+These stages support development selection; they do not replace the final held-out evaluation.
 
-## J. Final refit, outcome-blind inference, freeze, and held-out evaluation
+### Final refit, freeze, and held-out evaluation
+
+**Important.** Evaluation configuration records an archived expected prediction-freeze digest. A newly created freeze will not match that digest, so outcome-gated evaluation will refuse access under the current configuration. Do not delete or bypass `FREEZE_COMPLETE.lock` to force a match. Full independent end-to-end reproduction has not been verified.
 
 ```bash
 uv run python scripts/run_m5_a.py
@@ -134,21 +128,14 @@ uv run python scripts/run_m5_d1.py --stage diagnostics
 uv run python scripts/run_m5_d1.py --stage report
 ```
 
-Notes:
-
 - `run_m5_c.py --stage preflight` must not read held-out outcomes.
 - The reported scientific evaluation used **10,000** customer bootstraps. Engineering smoke paths may use `--smoke-n-boot N` with an isolated smoke output directory.
-- If `FREEZE_COMPLETE.lock` is already present, do **not** overwrite it for routine reproduction.
-- **Independent reproduction caveat (static):** `configs/m5_c.json` records `owner_expected_manifest_sha256` for the archived freeze. A newly created M5.B freeze will have a different digest; outcome-gated evaluation against the historical expected hash will refuse access until an explicit independent-reproduction workflow is designed (without weakening freeze locks). That workflow was **not** implemented in this stage.
 
-Aggregate outputs land under `artifacts/m5/` (gitignored). Customer-level prediction frames remain local.
+### Public figures
 
-## K. Public figures
-
-Published PNG/SVG files live under `docs/figures/` and are version-controlled.
+Published PNG/SVG files live under `docs/figures/`.
 
 ```bash
-# Renderer + exporter (requires local curated aggregates or prior M5.C/D1 JSON)
 uv run python scripts/render_public_figures.py --help
 uv run python scripts/render_public_figures.py --stage render   # from figure_data.json
 uv run python scripts/render_public_figures.py --stage all      # export then render
@@ -157,39 +144,38 @@ uv run python scripts/render_public_figures.py --stage all      # export then re
 | Layer | Location | Public? |
 |---|---|---|
 | Published images | `docs/figures/*.{png,svg}` | Yes |
-| Renderer / exporter | `scripts/render_public_figures.py`, `src/customer_intelligence/public_figures/` | Yes |
+| Renderer / exporter | `scripts/render_public_figures.py`, `src/.../public_figures/` | Yes |
 | Synthetic test fixture | `tests/fixtures/public_figures_minimal.json` | Yes |
 | Curated chart JSON | `artifacts/public_figures/figure_data.json` | No (gitignored) |
 | Upstream aggregates | `artifacts/m5/c/*.json`, `artifacts/m5/d1/*.json` | No (gitignored) |
 
-Ordinary `uv sync` / `pytest` do **not** require the private `figure_data.json`. Reproducing the *published scientific* figures requires regenerating or possessing the curated aggregates from a completed evaluation—not claimed for a bare clone.
+Ordinary `uv sync` / `pytest` do not require the private chart JSON. Regenerating the published scientific figures requires curated aggregates from a completed evaluation.
 
-## L. Optional / historical workflows
+### Optional workflows
 
-Descriptive cohorts (`run_m2.py`) and historical SAGA survival (`run_m3b.py`, `run_m3c.py`, …) are **not** required for the current scientific results. See script docstrings before use.
+Descriptive cohorts (`run_m2.py`) and historical SAGA survival (`run_m3b.py`, `run_m3c.py`, …) are not required for the current scientific results.
 
-## M. Outputs and exclusions
+## Outputs and exclusions
 
 | Location | Contents | Git |
 |---|---|---|
 | `artifacts/<stage>/` | Aggregate JSON/CSV and figures | Ignored by default; `.gitkeep` placeholders only |
 | `artifacts/<stage>/private/` | Logs and restricted diagnostics | Ignored |
 | `data/raw/` | Licensed source extracts | Ignored |
-| `data/interim/` | DuckDB, Parquet, `.npy`, `.joblib` | Ignored |
-| `docs/local/` | Owner-private milestone reports | Ignored |
+| `data/interim/` | DuckDB, Parquet, model objects | Ignored |
+| `docs/local/` | Private local notes | Ignored |
 | `dbt/target/`, `dbt/logs/` | Build outputs | Ignored |
 
-## N. Reproducibility status
+## Reproducibility status
 
 | Claim | Status |
 |---|---|
-| Fresh `uv sync --extra dev` from `uv.lock` in an isolated candidate | **Verified** (M5.D3 isolated candidate) |
-| Automated tests without KKBox data / without scientific artifacts | **Verified** (pass with explicit skips) |
-| Corrected survival pipeline from survival-table inputs without historical SAGA artifacts | **Verified** earlier in this project (real-data execution) |
-| Development monetary stages and final held-out evaluation in the owner workspace | **Completed** locally; authoritative aggregates under `artifacts/m5/` |
-| Archived freeze digests match preserved prediction files | **Verified** by read-only hashing in M5.D3 (72/72 freeze inventory files) |
-| Public figure renderer from synthetic fixtures | **Verified** (temporary output directory) |
-| Full clean-clone experimental reproduction to matching historical digests | **Not claimed**; independent full reproduction **not executed** in M5.D3 |
-| Independent M5.C evaluation against a newly created freeze without config changes | **Blocked** by design of the archived owner-expected digest gate (static finding) |
+| Fresh install from `uv.lock` and data-independent tests in an isolated release candidate | Verified (332 passed, 14 skipped) |
+| Corrected survival path from survival-table inputs without historical SAGA artifacts | Verified earlier on real data in this project |
+| Completed development monetary stages and final held-out evaluation | Completed; aggregates remain local under `artifacts/m5/` |
+| Archived freeze files match recorded digests | Verified by read-only hashing (72/72 freeze inventory files) |
+| Public figure renderer from synthetic fixtures | Verified (temporary output directory) |
+| Full clean-clone reproduction matching historical digests | Not verified |
+| Independent evaluation against a newly created freeze without configuration changes | Blocked by the archived expected-digest gate |
 
-Current scientific claims for held-out monetary and survival performance are those of the completed final evaluation. Development validation metrics remain useful for selection history and are labeled as such in the research chapters.
+Published scientific claims are those of the completed final evaluation. Development validation metrics remain useful for selection history and are labeled as such in the research chapters.

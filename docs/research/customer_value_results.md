@@ -8,22 +8,22 @@ Methods: [Customer Value Modeling](../methodology/customer_value_modeling.md), [
 
 ![How much each model reduces MSE versus the frozen historical mean (held-out F).](../figures/heldout_mse_skill_F.png)
 
-*Descriptive MSE skill on remaining H180 payments. At Day 60 the listed architectures cluster tightly (about 38–40% skill), with Ridge competitive on RMSE; this is not a claim of statistical equivalence.*
+*Descriptive MSE skill on remaining payments through day 180. At day 60 the listed architectures cluster tightly (about 38–40% skill), with Ridge competitive on RMSE; this is not a claim of statistical equivalence.*
 
 ## Evaluation population and targets
 
+Populations nest as S ⊆ R ⊆ F: structured monthly-plan customers (S) within the survival risk set (R) within the full mature monetary population (F). H150 supports survival and structured renewal; H180 is the monetary horizon. Survival-conditioned models use day-150 scenario probabilities without extrapolating survival beyond that grid.
+
 | Item | Day 30 | Day 60 |
 |---|---:|---:|
-| \(n_{\mathrm{F}}\) | 80,799 | 80,799 |
-| \(n_{\mathrm{R}}\) | 79,506 | 71,523 |
-| \(n_{\mathrm{S}}\) | 69,565 | 62,081 |
-| Mean remaining \(Y_L\) (NTD) | 455.60 | 366.35 |
+| $n_{\mathrm{F}}$ | 80,799 | 80,799 |
+| $n_{\mathrm{R}}$ | 79,506 | 71,523 |
+| $n_{\mathrm{S}}$ | 69,565 | 62,081 |
+| Mean remaining $Y_L$ (NTD) | 455.60 | 366.35 |
 | Zero-payment prevalence | 16.3% | 19.9% |
 | Frozen B0 mean (NTD) | 410.37 | 327.08 |
 
-H150 supports survival and structured renewal; H180 is the monetary horizon. Survival-conditioned models use H150 scenario probabilities without extrapolating survival beyond that grid.
-
-## Early customer value prediction on \(\mathrm{F}\)
+## Early customer value prediction on F
 
 Scored (nonnegative) remaining-payment metrics through day 180. RMSE/MAE in NTD; skill is MSE reduction versus the frozen historical mean. Mean signed error and aggregate relative error summarize directional bias.
 
@@ -49,11 +49,13 @@ Scored (nonnegative) remaining-payment metrics through day 180. RMSE/MAE in NTD;
 | Hybrid-S2a | 197.87 | 108.13 | 0.396 | −36.88 | −10.1% |
 | Hybrid-S2b | 197.92 | 107.99 | 0.396 | −36.93 | −10.1% |
 
-Among listed forecasts, Hybrid-S2b has the lowest Day-30 RMSE and D3 the lowest Day-60 RMSE; D3 has the lowest listed MAE at both landmarks. These are descriptive rankings. Supported primary comparisons are the nine Bonferroni-adjusted ΔRMSE contrasts below—not a universal superiority claim. At Day 60, Ridge has slightly lower observed RMSE than D2; that secondary difference is inconclusive. Absolute D2−B0 RMSE reductions are 31.83 and 54.38 NTD (about 10.7% and 21.4% relative to B0 RMSE).
+Among listed forecasts, Hybrid-S2b has the lowest day-30 RMSE and D3 the lowest day-60 RMSE; D3 has the lowest listed MAE at both landmarks. These are descriptive rankings. Supported primary comparisons are the nine Bonferroni-adjusted ΔRMSE contrasts below—not a universal superiority claim. At day 60, Ridge has slightly lower observed RMSE than D2; that secondary difference is inconclusive. Absolute D2−B0 RMSE reductions are 31.83 and 54.38 NTD (about 10.7% and 21.4% relative to B0 RMSE).
+
+Individual accuracy and aggregate forecasting need not agree. At day 60 on F, D3 has the lowest observed RMSE and MAE among the listed forecasts, while Ridge has the smallest absolute aggregate relative error (about **6.3%**, versus **8.6%** for D3). This is a descriptive observation, not a claim of general superiority.
 
 ## Primary statistical evidence
 
-Estimand: \(\Delta\mathrm{RMSE}=\mathrm{RMSE}_A-\mathrm{RMSE}_B\) on remaining H180 payments (scored); **negative favors \(A\)**. Ten thousand customer bootstraps; Bonferroni-adjusted intervals target 95% **family** coverage for nine prespecified contrasts (\(k=9\); per-contrast quantile level about 99.44%). Only these nine \(\Delta\mathrm{RMSE}\) contrasts receive that adjustment.
+Estimand: $\Delta\mathrm{RMSE}=\mathrm{RMSE}_A-\mathrm{RMSE}_B$ on remaining H180 payments (scored); **negative favors $A$**. Ten thousand customer bootstraps; Bonferroni-adjusted intervals target 95% **family** coverage for nine prespecified contrasts ($k=9$; per-contrast quantile level about 99.44%). Only these nine ΔRMSE contrasts receive that adjustment.
 
 | ID | Contrast | Pop. | Day | ΔRMSE | Nominal 95% CI | Bonferroni-adjusted CI | Excl. 0? |
 |---|---|---|---|---:|---|---|:---:|
@@ -77,25 +79,27 @@ Five contrasts (P1, P2, P4, P5, P9) agree in direction with development validati
 
 On the same 80,799 customers, D2 RMSE falls from 265.72 to 200.31 NTD (P9). Companion estimates with **nominal** intervals: relative MSE reduction 43.17% [41.96%, 44.41%]; skill change +17.89 percentage points [17.05, 18.73]. B0’s own MSE falls 26.7% between landmarks because the remaining target shrinks. Landmark, observed history, and fitted models change together—the comparison does not isolate causal shares of improvement or the economic value of waiting.
 
-Adding observed payments \(P(T)\) back to form total day-180 forecasts leaves the **error** for totals identical to the error for remaining payments at each landmark, because \(P(T)\) is known.
+Adding observed payments through the landmark back to form total day-180 forecasts leaves the **error** for totals identical to the error for remaining payments at each landmark, because those early payments are known.
 
 ## Two-part modeling
 
-P2 and P6 favor D3 over D2 with Bonferroni support. P6 reverses a small validation edge for D2. Occurrence and amount signed-error components (held-out F): at L60, mean signed error −31.38 splits into occurrence about −7.05 and amount about −24.33 NTD. These components explain aggregate underprediction; they do **not** by themselves attribute the D3−D2 RMSE gain to either part.
+P2 and P6 favor D3 over D2 with Bonferroni support. P6 reverses a small validation edge for D2. Occurrence and amount signed-error components (held-out F): at day 60, mean signed error −31.38 splits into occurrence about −7.05 and amount about −24.33 NTD. These components explain aggregate underprediction; they do **not** by themselves attribute the D3−D2 RMSE gain to either part.
 
 ## Survival-conditioned prediction
 
-Primary comparator on \(\mathrm{R}\) is **D2-R** (risk-set-trained boosting). Validation \(\Delta\mathrm{RMSE}\) for S2a-Full − D2-R was **+3.98** (L30) and **+1.94** (L60)—favoring D2-R. Held-out points are **−6.80** and **−4.98** (P3, P7).
+Primary comparator on R is **D2-R** (risk-set-trained boosting). Validation ΔRMSE for S2a-Full − D2-R was **+3.98** (day 30) and **+1.94** (day 60)—favoring D2-R. Held-out points are **−6.80** and **−4.98** (P3, P7).
 
-**D2-on-\(\mathrm{R}\)** (F-trained D2 restricted to R) is a different secondary comparator. Hybrid−D2 on F equals S2−D2-on-R on R in \(\Delta\mathrm{SSE}\) ([methodology](../methodology/customer_value_modeling.md)).
+**D2-on-R** (F-trained D2 restricted to R) is a different secondary comparator. Hybrid−D2 on F equals S2−D2-on-R on R in ΔSSE ([methodology](../methodology/customer_value_modeling.md)).
 
-S2b versus S2a: small L30 gain (P4); L60 inconclusive (P8).
+S2b versus S2a: small day-30 gain (P4); day 60 inconclusive (P8).
 
-S1-Full versus D2-150 on S (H150; nominal intervals): L30 \(\Delta\mathrm{RMSE}\approx +0.63\) [−0.20, 1.46]; L60 \(\approx -6.15\) [−6.84, −5.48]. Keep H150 structured renewal separate from H180 rankings.
+Structured renewal on S through day 150 (S1-Full versus D2-150; nominal intervals) is a separate H150 analysis: day-30 ΔRMSE ≈ +0.63 [−0.20, 1.46]; day 60 ≈ −6.15 [−6.84, −5.48]. It should not be read as an H180 full-population ranking.
 
 ## Survival-to-monetary error propagation
 
-Diagnostic Full−Temporal decomposition for S2a (\(\Delta\mathrm{MSE}\) in NTD²; negative favors Full weights):
+A survival-conditioned payment forecast can be wrong because the model assigns inaccurate probabilities to survival scenarios or because it estimates payments within those scenarios inaccurately. These errors can reinforce or partially offset each other. The cross term measures this interaction. The empirical decomposition uses fitted scenario amounts and realized scenario indicators as defined in the [methodology](../methodology/customer_value_modeling.md).
+
+Diagnostic Full−Temporal decomposition for S2a (ΔMSE in NTD²; negative favors Full weights):
 
 | Period | Day | Prob. component | Cross-term difference | Total ΔMSE |
 |---|---|---:|---:|---:|
@@ -108,15 +112,15 @@ Displayed components are independently rounded; their sum can differ slightly fr
 
 ![S2a Full−Temporal monetary MSE decomposition (validation and held-out).](../figures/s2a_full_minus_temporal_decomp.png)
 
-*Diagnostic. Negative ΔMSE favors Full. The probability component favors Full in all four settings; the cross-term difference can change the monetary ordering. Held-out Day 60 nearly cancels—no established monetary advantage from that near-zero total.*
+*Diagnostic. Negative ΔMSE favors Full.*
 
-The Day-30 cross-term difference changes sign across periods. At held-out Day 60 the positive cross term offsets most of the probability-component advantage. Survival miscalibration does **not** guarantee signed payment bias whenever amount contrasts are large—signs, weights, and conditional monetary errors jointly determine the outcome.
+The probability component favors Full in all four settings. During validation, the cross-term difference more than offsets that advantage at both landmarks. On held-out day 30, both components favor Full. On held-out day 60, the components almost cancel—this near-zero total does not establish equivalence or superiority. Survival miscalibration does **not** guarantee signed payment bias whenever amount contrasts are large; signs, weights, and conditional monetary errors jointly determine the outcome.
 
 ## Ranking and aggregate prediction
 
-Value capture at 20% of \(\mathrm{F}\) (fraction of total remaining payments): at L60, D3 captures 30.3% versus 20% random and 37.9% retrospective perfect ranking. Good individual RMSE can coexist with systematic underprediction: D3 underpredicts aggregate remaining payments by 8.6% at L60.
+Value capture at 20% of F (fraction of total remaining payments): at day 60, D3 captures 30.3% versus 20% random and 37.9% retrospective perfect ranking. Good individual RMSE can coexist with systematic underprediction: D3 underpredicts aggregate remaining payments by 8.6% at day 60.
 
-Monthly signed aggregate relative errors for D2 on held-out \(\mathrm{F}\) at Day 60 (remaining-payment totals by acquisition month): about **−6.1%** (2016-07), **−8.6%** (2016-08), and **−14.8%** (2016-09).
+Monthly signed aggregate relative errors for D2 on held-out F at day 60 (remaining-payment totals by acquisition month): about **−6.1%** (2016-07), **−8.6%** (2016-08), and **−14.8%** (2016-09).
 
 ## Commercial transitions and error concentration
 
@@ -124,24 +128,20 @@ Monthly signed aggregate relative errors for D2 on held-out \(\mathrm{F}\) at Da
 
 *Held-out direct boosting; remaining payments through day 180. Net underprediction share is the group’s contribution to total signed underprediction, not its relative prediction error.*
 
-At Day 60, **7.9%** of customers subsequently changed plan or price within \((T,A+180]\). They accounted for **52.5%** of D2 squared error and about **72%** of D2’s net underprediction (signed contribution). At Day 30 the corresponding shares are about 9.8%, 40.0%, and 64.9%. Membership uses future events and cannot be a prediction-time feature. Bias shares are post-hoc descriptive.
+At day 60, **7.9%** of customers subsequently changed plan or price within $(T,A+180]$. They accounted for **52.5%** of D2 squared error and about **72%** of D2’s net underprediction (signed contribution). At day 30 the corresponding shares are about 9.8%, 40.0%, and 64.9%. Membership uses future events and cannot be a prediction-time feature. Bias shares are post-hoc descriptive.
 
 ## Segment heterogeneity
 
-\(\mathrm{R}\setminus\mathrm{S}\) is an observable heterogeneous group—often longer-duration plans—not merely “poor observability.”
+$R\setminus S$ is an observable heterogeneous group—often longer-duration plans—not merely “poor observability.”
 
 ![Exploratory signed segment contributions to SSE reduction versus direct boosting.](../figures/segment_sse_contributions.png)
 
-*Post-hoc. Populations nest as \(S\subseteq R\subseteq F\); plotted bars are the mutually exclusive parts \(F\setminus R\), \(R\setminus S\), and \(S\). Positive favors the first-named model.*
+*Post-hoc. Populations nest as $S\subseteq R\subseteq F$; plotted bars are the mutually exclusive parts $F\setminus R$, $R\setminus S$, and $S$. Positive favors the first-named model.*
 
-At Day 30, \(\mathrm{S}\) is 86.1% of \(\mathrm{F}\) and accounts for 79.7% of the D3−D2 SSE improvement—a large total share that need not be disproportionate per customer. At Day 60, \(\mathrm{R}\setminus\mathrm{S}\) is 11.7% of \(\mathrm{F}\) but accounts for 92.1% of D3−D2 and 89.8% of Hybrid-S2a−D2 SSE improvements. This landmark pattern is distinct from the P6 validation-to-held-out reversal.
+At day 30, S is 86.1% of F and accounts for 79.7% of the D3−D2 SSE improvement—a large total share that need not be disproportionate per customer. At day 60, $R\setminus S$ is 11.7% of F but accounts for 92.1% of D3−D2 and 89.8% of Hybrid-S2a−D2 SSE improvements. This landmark pattern is distinct from the P6 validation-to-held-out reversal.
 
 ## Limitations and conclusions
 
-1. Early features beat a frozen historical mean for remaining H180 payments (P1, P5).
-2. Waiting to day 60 lowers D2 RMSE and MSE on the same customers (P9 and companions), with a shorter target and more history; causal shares are not identified.
-3. Two-part and hybrid/survival-conditioned models improve further on some metrics; preferred architecture depends on RMSE, MAE, ranking, or aggregate bias.
-4. Survival-conditioned models beat D2-R on held-out \(\mathrm{R}\) after reversing validation ordering (P3, P7).
-5. Absolute H150 probabilities overstate churn; ranking remains useful ([survival results](survival_results.md)).
+Early features beat a frozen historical mean for remaining H180 payments (P1, P5). Waiting to day 60 lowers D2 RMSE and MSE on the same customers (P9), with a shorter target and more history; causal shares are not identified. Two-part and survival-conditioned models improve further on some metrics; preferred architecture depends on RMSE, MAE, ranking, or aggregate bias. Survival-conditioned models beat D2-R on held-out R after reversing validation ordering (P3, P7). Absolute H150 probabilities overstate churn; ranking remains useful ([survival results](survival_results.md)).
 
-Stable under multiplicity-adjusted held-out tests: large D2−B0 gains; waiting effect; L30 D3 and S2b edges. Changed or uncertain: S2 versus D2-R ordering across periods; L60 D3 versus D2 direction versus validation; S2b versus S2a at L60; universal monetary ranking of survival sources.
+Stable under multiplicity-adjusted held-out tests: large D2−B0 gains; waiting effect; day-30 D3 and S2b edges. Changed or uncertain: S2 versus D2-R ordering across periods; day-60 D3 versus D2 direction versus validation; S2b versus S2a at day 60; universal monetary ranking of survival sources.

@@ -2,7 +2,7 @@
 
 At early tenure landmarks, can subscription timing and customer history improve landmark-conditional forecasts of first acquisition-episode churn relative to a population Kaplan–Meier benchmark—and are the resulting probabilities reliable enough for downstream economic modeling? This chapter reports **final held-out** survival evaluation for the corrected discrete-time logistic hazards, with **development validation** results retained as explicitly labeled comparisons used for regularization selection. Methods are defined in [Discrete-Time Survival Modeling](../methodology/survival_modeling.md) and the [Temporal Evaluation Protocol](../methodology/evaluation_protocol.md). Descriptive retention context appears in [Customer Retention, Renewal Timing and Reactivation](retention_analysis.md). Monetary uses of survival probabilities are developed in [Customer Value Modeling](../methodology/customer_value_modeling.md) and [Early Customer Value Prediction](customer_value_results.md). Numerical optimization details appear in [Numerical Optimization and Convergence Diagnostics](../appendices/numerical_optimization.md).
 
-**Held-out headline.** On later acquisitions, Full improves Mean Daily Brier over Temporal, which improves over Kaplan–Meier, at both landmarks. Full H150 ROC AUC is about **0.81** at day 30 and **0.80** at day 60; the highest-risk 20% captures about **58%** (day 30) and **63%** (day 60) of day-150 first-churn events. Absolute probabilities **overstate churn**: Full signed H150 survival gaps are about **−10.2** and **−7.0** percentage points. Ranking remains useful; calibrated absolute survival rates are not.
+**Held-out headline.** Full achieved the lowest Mean Daily Brier score at both landmarks, with bootstrap evidence supporting improvements over both Temporal and Kaplan–Meier. Temporal improved clearly over Kaplan–Meier at day 30, while the day-60 comparison was inconclusive (Mean Daily Brier improvement about 0.00020; nominal 95% CI [−0.00016, 0.00055]). Full H150 ROC AUC is about **0.81** at day 30 and **0.80** at day 60; the highest-risk 20% captures about **58%** (day 30) and **63%** (day 60) of day-150 first-churn events. Absolute probabilities **overstate churn**: Full signed H150 survival gaps are about **−10.2** and **−7.0** percentage points. The model ranks customers effectively, but its absolute survival probabilities require further calibration assessment before operational use.
 
 ## 1. Research questions
 
@@ -26,14 +26,14 @@ Answers below distinguish **discrimination**, **probability accuracy** (Brier), 
 
 Held-out risk-set sizes and terminal outcomes:
 
-| Landmark | \(N\) (risk set) | H150 events | Event rate | Day-0 events |
+| Landmark | $N$ (risk set) | H150 events | Event rate | Day-0 events |
 |---|---:|---:|---:|---:|
 | L30 | 79,506 | 16,894 | 21.2% | 5,864 |
 | L60 | 71,523 | 8,574 | 12.0% | 414 |
 
 ### 2.1 Probability scores and discrimination
 
-| Landmark | Model | Mean Daily Brier | H150 Brier | H150 ROC AUC | Mean predicted \(S(\mathrm{H150})\) | Observed \(S(\mathrm{H150})\) | Gap (pp) |
+| Landmark | Model | Mean Daily Brier | H150 Brier | H150 ROC AUC | Mean predicted $S(\mathrm{H150})$ | Observed $S(\mathrm{H150})$ | Gap (pp) |
 |---|---|---:|---:|---:|---:|---:|---:|
 | L30 | KM | 0.1311 | 0.1718 | 0.500 | 0.7209 | 0.7875 | −6.67 |
 | L30 | Temporal | 0.1176 | 0.1618 | 0.748 | 0.6828 | 0.7875 | −10.47 |
@@ -44,7 +44,7 @@ Held-out risk-set sizes and terminal outcomes:
 
 Signed gap = mean predicted survival − observed survival (percentage points). Negative values indicate underprediction of survival (overprediction of cumulative churn).
 
-Paired customer bootstraps (10,000 replicates) for Mean Daily Brier improvements favor Full over Temporal and Full over KM at both landmarks; Temporal over KM is clear at L30 and inconclusive at L60.
+Paired customer bootstraps (10,000 replicates) for Mean Daily Brier improvements favor Full over Temporal and Full over KM at both landmarks; Temporal over KM is clear at day 30 and inconclusive at day 60. Point-estimate rankings (Full lowest Mean Daily Brier in the table) are not by themselves the same as those bootstrap-supported comparisons.
 
 ### 2.2 Ranking utility
 
@@ -61,35 +61,35 @@ Random targeting has capture equal to the budget fraction. These figures measure
 
 ![Held-out H150 ranking (churn capture at supported budgets) and calibration (predicted versus observed survival) for the Full survival model.](../figures/survival_ranking_calibration_heldout.png)
 
-*Left: ranking via H150 churn capture versus a random budget reference. Right: calibration-in-the-large for H150 survival; gap = predicted − observed survival (negative implies overpredicted churn). Complementary Day-60 churn rates are about 19% predicted versus 12% observed.*
+*Left: ranking via H150 churn capture versus a random budget reference. Right: calibration-in-the-large for H150 survival; gap = predicted − observed survival (negative implies overpredicted churn). Complementary day-60 churn rates are about 19% predicted versus 12% observed.*
 
 ### 2.3 Calibration limits and entitlement bands
 
-Discrimination and calibration answer different questions. Full ranks well while assigning poorly scaled absolute probabilities on held-out data.
+Discrimination and calibration answer different questions. Full ranks well while assigning poorly scaled absolute probabilities on held-out data. Ranking remains useful for prioritizing risk; absolute survival rates still need further calibration assessment before plug-in economic use.
 
 **Full model, H150:**
 
-| Landmark | Aggregate gap (pp) | \(r=1\)–\(7\) share of risk set | \(r=1\)–\(7\) share of aggregate signed gap |
+| Landmark | Aggregate gap (pp) | $r=1$–$7$ share of risk set | $r=1$–$7$ share of aggregate signed gap |
 |---|---:|---:|---:|
 | L30 | −10.16 | **30.2%** | ≈ **70.2%** |
 | L60 | −7.00 | **54.9%** | ≈ **70.2%** |
 
 Population share and gap contribution must not be conflated. The band contribution and the validation-to-held-out gap decomposition (composition versus within-band change) are **post-hoc / exploratory** diagnostics: within-band changes—especially higher observed survival on held-out—dominate composition shifts under a symmetric decomposition, but the fitting population and evaluation period both changed, so the split is not a causal identification of drift.
 
-Expiration-at-landmark (\(r=0\)) subgroups remain scientifically important: day-zero events are retained in the residual grid, and local gaps can differ sharply from the aggregate. Prefer Full curves as **relative risk** inputs with explicit calibration caveats for any economic plug-in use.
+Expiration-at-landmark ($r=0$) subgroups remain scientifically important: day-zero events are retained in the residual grid, and local gaps can differ sharply from the aggregate. Prefer Full curves as **relative risk** inputs with explicit calibration caveats for any economic plug-in use.
 
 ## 3. Development validation (selection cohort)
 
 Validation informed regularization selection and is **not** independent confirmatory evidence. Figures below are **validation** graphics.
 
-| Landmark | Train \(N\) | Val \(N\) | Val event rate | Day-0 events (val) |
+| Landmark | Train $N$ | Val $N$ | Val event rate | Day-0 events (val) |
 |---|---:|---:|---:|---:|
 | L30 | 50,210 | 62,973 | 27.4% | 4,326 |
 | L60 | 43,008 | 55,224 | 17.2% | 903 |
 
-Selected inverse regularization strengths \(C\):
+Selected inverse regularization strengths $C$:
 
-| Landmark | Temporal \(C\) | Full \(C\) |
+| Landmark | Temporal $C$ | Full $C$ |
 |---|---:|---:|
 | L30 | 0.01 | 0.001 |
 | L60 | 1.0 | 1.0 |
@@ -105,48 +105,48 @@ Primary **validation** metrics (corrected aggregates):
 | L60 | Temporal | 0.10015 | 0.020 | 0.668 | −6.34 | 0.150 |
 | L60 | Full | **0.09199** | **0.100** | **0.793** | **−0.73** | **0.097** |
 
-Validation Full gaps were modest in aggregate; held-out gaps are substantially larger. Ordering Full ⪰ Temporal ⪰ KM on Mean Daily Brier persists.
+Validation Full gaps were modest in aggregate; held-out gaps are substantially larger. On validation Mean Daily Brier, Full ranked ahead of Temporal, which ranked ahead of KM—point estimates used for selection, not confirmatory held-out inference.
 
-![Daily Brier scores after the Day-30 landmark for Kaplan–Meier, Logistic Temporal, and Logistic Full (validation only).](../figures/daily_brier_l30.png)
+![Daily Brier scores after the day-30 landmark for Kaplan–Meier, Logistic Temporal, and Logistic Full.](../figures/daily_brier_l30.png)
 
-*Validation selection cohort — not held-out evaluation.*
+*Validation only. Full stays below Temporal and KM across residual days after the day-30 landmark.*
 
-![Daily Brier scores after the Day-60 landmark for Kaplan–Meier, Logistic Temporal, and Logistic Full (validation only).](../figures/daily_brier_l60.png)
+![Daily Brier scores after the day-60 landmark for Kaplan–Meier, Logistic Temporal, and Logistic Full.](../figures/daily_brier_l60.png)
 
-*Validation selection cohort — not held-out evaluation.*
+*Validation only. The Full–Temporal gap is smaller than at day 30; KM remains highest.*
 
-![Predicted and observed mean survival curves after Day 30 for the nested models (validation only).](../figures/predicted_observed_survival_l30.png)
+![Predicted and observed mean survival curves after day 30 for the nested models.](../figures/predicted_observed_survival_l30.png)
 
-*Validation selection cohort — not held-out evaluation.*
+*Validation only. Predicted curves lie below observed survival for the logistic models, indicating overpredicted cumulative churn.*
 
-![H150 risk capture and lift by targeted fraction at Day 30 (Logistic Full, validation only).](../figures/risk_capture_h150_l30.png)
+![H150 risk capture and lift by targeted fraction at day 30 (Logistic Full).](../figures/risk_capture_h150_l30.png)
 
-*Validation selection cohort — not held-out evaluation.*
+*Validation only. Capture rises above the random diagonal; lift is highest at the smallest targeting fractions.*
 
-![H150 risk capture and lift by targeted fraction at Day 60 (Logistic Full, validation only).](../figures/risk_capture_h150_l60.png)
+![H150 risk capture and lift by targeted fraction at day 60 (Logistic Full).](../figures/risk_capture_h150_l60.png)
 
-*Validation selection cohort — not held-out evaluation.*
+*Validation only. Day-60 capture @20% is about 50.7% under Full—lower than the held-out figure above.*
 
-Validation capture @20%: about **44.5%** (Day 30) and **50.7%** (Day 60) under Full—lower than the held-out captures above, under different populations and fitted models.
+Validation capture @20%: about **44.5%** (day 30) and **50.7%** (day 60) under Full—lower than the held-out captures above, under different populations and fitted models.
 
-![H150 reliability diagrams at Day 30 for Logistic Temporal and Logistic Full (validation only).](../figures/reliability_h150_l30.png)
+![H150 reliability diagrams at day 30 for Logistic Temporal and Logistic Full.](../figures/reliability_h150_l30.png)
 
-*Validation selection cohort — not held-out evaluation.*
+*Validation only. Points depart from the diagonal, especially in higher predicted-risk bins.*
 
-![Signed survival calibration gap over residual time at Day 30 (validation only).](../figures/calibration_gap_over_time_l30.png)
+![Signed survival calibration gap over residual time at day 30.](../figures/calibration_gap_over_time_l30.png)
 
-*Validation selection cohort — not held-out evaluation.*
+*Validation only. The signed gap varies with residual time rather than staying constant after the landmark.*
 
 **Validation remaining-entitlement subgroups (Full, H150 gap in pp):**
 
-| Landmark | Subgroup | \(N\) | Signed gap (pp) |
+| Landmark | Subgroup | $N$ | Signed gap (pp) |
 |---|---|---:|---:|
-| L30 | \(r=0\) | 12,489 | −3.23 |
-| L30 | \(r \in [1,30]\) | 27,324 | −0.31 |
-| L60 | \(r=0\) | 3,159 | **+22.41** |
-| L60 | \(r \in [1,30]\) | 36,397 | −1.89 |
+| L30 | $r=0$ | 12,489 | −3.23 |
+| L30 | $r \in [1,30]$ | 27,324 | −0.31 |
+| L60 | $r=0$ | 3,159 | **+22.41** |
+| L60 | $r \in [1,30]$ | 36,397 | −1.89 |
 
-Local failures (especially L60 \(r=0\) on validation) and tied feature-pattern errors show that small aggregate gaps can coexist with severe local miscalibration. Paired validation bootstraps (1,000 replicates) for Mean Daily Brier improvements exclude zero for Full over Temporal and Full over KM at both landmarks.
+Local failures (especially day-60 $r=0$ on validation) and tied feature-pattern errors show that small aggregate gaps can coexist with severe local miscalibration. Paired validation bootstraps (1,000 replicates) for Mean Daily Brier improvements exclude zero for Full over Temporal and Full over KM at both landmarks.
 
 ## 4. Implications for customer-value modeling
 
