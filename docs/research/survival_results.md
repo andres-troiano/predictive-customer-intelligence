@@ -59,7 +59,9 @@ H150 capture among highest predicted cumulative-churn risk (fractional tie handl
 
 Random targeting has capture equal to the budget fraction. These figures measure **predictive concentration**, not causal treatment effects.
 
-![Held-out H150 ranking (capture at supported budgets) and calibration (predicted versus observed churn) for the Full survival model.](../figures/survival_ranking_calibration_heldout.png)
+![Held-out H150 ranking (churn capture at supported budgets) and calibration (predicted versus observed survival) for the Full survival model.](../figures/survival_ranking_calibration_heldout.png)
+
+*Left: ranking via H150 churn capture versus a random budget reference. Right: calibration-in-the-large for H150 survival; gap = predicted − observed survival (negative implies overpredicted churn). Complementary Day-60 churn rates are about 19% predicted versus 12% observed.*
 
 ### 2.3 Calibration limits and entitlement bands
 
@@ -105,21 +107,35 @@ Primary **validation** metrics (corrected aggregates):
 
 Validation Full gaps were modest in aggregate; held-out gaps are substantially larger. Ordering Full ⪰ Temporal ⪰ KM on Mean Daily Brier persists.
 
-![Daily Brier scores after the L30 landmark for Kaplan–Meier, Logistic Temporal, and Logistic Full (validation).](../figures/daily_brier_l30.png)
+![Daily Brier scores after the Day-30 landmark for Kaplan–Meier, Logistic Temporal, and Logistic Full (validation only).](../figures/daily_brier_l30.png)
 
-![Daily Brier scores after the L60 landmark for Kaplan–Meier, Logistic Temporal, and Logistic Full (validation).](../figures/daily_brier_l60.png)
+*Validation selection cohort — not held-out evaluation.*
 
-![Predicted and observed mean survival curves after L30 for the nested models (validation).](../figures/predicted_observed_survival_l30.png)
+![Daily Brier scores after the Day-60 landmark for Kaplan–Meier, Logistic Temporal, and Logistic Full (validation only).](../figures/daily_brier_l60.png)
 
-![H150 risk capture and lift by targeted fraction at L30 (Logistic Full, validation).](../figures/risk_capture_h150_l30.png)
+*Validation selection cohort — not held-out evaluation.*
 
-![H150 risk capture and lift by targeted fraction at L60 (Logistic Full, validation).](../figures/risk_capture_h150_l60.png)
+![Predicted and observed mean survival curves after Day 30 for the nested models (validation only).](../figures/predicted_observed_survival_l30.png)
 
-Validation capture @20%: about **44.5%** (L30) and **50.7%** (L60) under Full—lower than the held-out captures above, under different populations and fitted models.
+*Validation selection cohort — not held-out evaluation.*
 
-![H150 reliability diagrams at L30 for Logistic Temporal and Logistic Full (validation).](../figures/reliability_h150_l30.png)
+![H150 risk capture and lift by targeted fraction at Day 30 (Logistic Full, validation only).](../figures/risk_capture_h150_l30.png)
 
-![Signed survival calibration gap over residual time at L30 (validation).](../figures/calibration_gap_over_time_l30.png)
+*Validation selection cohort — not held-out evaluation.*
+
+![H150 risk capture and lift by targeted fraction at Day 60 (Logistic Full, validation only).](../figures/risk_capture_h150_l60.png)
+
+*Validation selection cohort — not held-out evaluation.*
+
+Validation capture @20%: about **44.5%** (Day 30) and **50.7%** (Day 60) under Full—lower than the held-out captures above, under different populations and fitted models.
+
+![H150 reliability diagrams at Day 30 for Logistic Temporal and Logistic Full (validation only).](../figures/reliability_h150_l30.png)
+
+*Validation selection cohort — not held-out evaluation.*
+
+![Signed survival calibration gap over residual time at Day 30 (validation only).](../figures/calibration_gap_over_time_l30.png)
+
+*Validation selection cohort — not held-out evaluation.*
 
 **Validation remaining-entitlement subgroups (Full, H150 gap in pp):**
 

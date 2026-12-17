@@ -20,11 +20,15 @@ Held-out results for remaining eligible payments through acquisition day 180 (Ne
 
 Recorded eligible payments are not accounting revenue or profit. First-episode churn is not lifetime value. No causal campaign effects are claimed.
 
-![Share of customers with a subsequent plan or price change, their share of direct-model squared error, and their contribution to net underprediction.](docs/figures/commercial_transition_shares.png)
+![Customers who subsequently changed plan or price: share of customers, squared error, and net underprediction at Day 30 and Day 60.](docs/figures/commercial_transition_shares.png)
+
+*Held-out direct boosting on remaining payments through day 180. Plan/price-change membership is retrospective. The underprediction share is that group’s contribution to total signed underprediction.*
 
 ## Prediction task and timeline
 
-![Landmark timeline: observed history, remaining payments through day 180, survival through day 150, and confirmation grace.](docs/figures/experimental_timeline.png)
+![Prediction windows from customer acquisition: observed history, remaining payments through day 180, survival through day 150, and the day-150 confirmation window through day 180.](docs/figures/experimental_timeline.png)
+
+*An effective churn event at acquisition age \(t\) needs 30 subsequent days for confirmation, so a day-150 event can be confirmed by day 180. Landmark-day payments are excluded from the remaining-payment target.*
 
 | Item | Definition |
 |---|---|
@@ -54,7 +58,9 @@ Methods: [Customer Value Modeling](docs/methodology/customer_value_modeling.md),
 
 ## Held-out monetary results (full mature population \(F\))
 
-![MSE skill on \(F\) versus the frozen historical mean.](docs/figures/heldout_mse_skill_F.png)
+![How much each model reduces MSE versus the frozen historical mean on the held-out full population.](docs/figures/heldout_mse_skill_F.png)
+
+*At Day 60, architecture differences shrink: Ridge is competitive with direct boosting on RMSE, and the listed models cluster near 38–40% MSE skill. These are descriptive point estimates, not equivalence tests.*
 
 RMSE (NTD) and MSE skill for remaining payments through day 180. Skill is \(1 - \mathrm{MSE}/\mathrm{MSE}_{\mathrm{baseline}}\) using the frozen historical mean for \(F\) (not the held-out mean).
 
@@ -67,7 +73,7 @@ RMSE (NTD) and MSE skill for remaining payments through day 180. Skill is \(1 - 
 | Hybrid (binary survival scenarios) | 260.4 | 0.234 | 197.9 | 0.396 |
 | Hybrid (multi-interval scenarios) | 259.7 | 0.238 | 197.9 | 0.396 |
 
-Nine primary paired RMSE contrasts use 10,000 customer bootstraps with Bonferroni-adjusted intervals. Eight adjusted intervals exclude zero; the day-60 multi-interval versus binary survival-conditioned contrast on the risk set is inconclusive. Details: [Early Customer Value Prediction](docs/research/customer_value_results.md).
+Nine primary paired RMSE contrasts use 10,000 customer bootstraps with Bonferroni-adjusted intervals. Eight adjusted intervals exclude zero; the Day 60 multi-interval versus binary survival-conditioned contrast on the risk set is inconclusive. Details: [Early Customer Value Prediction](docs/research/customer_value_results.md).
 
 ## Limitations and practical implications
 

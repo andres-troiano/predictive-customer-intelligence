@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-# ~720–900 px at default export dpi
-FIG_DPI = 100
-FIG_WIDTH_IN = 8.0
+# Readable at GitHub README / docs widths (~720–900 CSS px)
+FIG_DPI = 120
+FIG_WIDTH_IN = 8.2
 
-FIGSIZE_WIDE = (FIG_WIDTH_IN, 4.2)
-FIGSIZE_TALL = (FIG_WIDTH_IN, 5.6)
+FIGSIZE_WIDE = (FIG_WIDTH_IN, 4.4)
+FIGSIZE_TALL = (FIG_WIDTH_IN, 6.2)
 FIGSIZE_SQUARE = (FIG_WIDTH_IN, FIG_WIDTH_IN * 0.72)
 
 FONT_FAMILY = "DejaVu Sans"
-FONT_SIZE_TITLE = 11
+FONT_SIZE_TITLE = 12
 FONT_SIZE_LABEL = 10
 FONT_SIZE_TICK = 9
 FONT_SIZE_ANNOT = 8
+FONT_SIZE_CAPTION = 8
 
 # Okabe–Ito colorblind-safe palette
 COLOR_BLUE = "#0072B2"
@@ -25,17 +26,10 @@ COLOR_SKY = "#56B4E9"
 COLOR_PURPLE = "#CC79A7"
 COLOR_GRAY = "#999999"
 COLOR_BLACK = "#333333"
-
-MODEL_COLORS = {
-    "B0": COLOR_GRAY,
-    "Ridge (D1)": COLOR_SKY,
-    "D2": COLOR_BLUE,
-    "D3": COLOR_GREEN,
-    "Hybrid-S2a": COLOR_VERMILLION,
-    "Hybrid-S2b": COLOR_ORANGE,
-}
+COLOR_CONFIRM = "#CC79A7"
 
 LANDMARK_COLORS = {30: COLOR_BLUE, 60: COLOR_VERMILLION}
+
 
 def apply_matplotlib_style() -> None:
     import matplotlib as mpl

@@ -29,18 +29,33 @@
     }
   ],
   "experimental_timeline": {
-    "description": "Abstract acquisition-age schematic (no calendar partition dates).",
-    "customer_age_axis_max": 210,
+    "description": "Acquisition-age schematic through day 180. An effective churn event at age t requires 30 subsequent days for confirmation; the 150\u2013180 band illustrates confirmation for the latest H150-eligible event (not that grace applies only at day 150).",
+    "customer_age_axis_max": 180,
+    "tick_ages": [
+      0,
+      30,
+      60,
+      90,
+      120,
+      150,
+      180
+    ],
+    "confirmation_window": {
+      "start_age": 150,
+      "end_age": 180
+    },
     "rows": [
       {
         "landmark": 30,
         "observed_through_age": 30,
+        "payments_start_exclusive": 30,
         "payments_horizon_age": 180,
         "survival_horizon_age": 150
       },
       {
         "landmark": 60,
         "observed_through_age": 60,
+        "payments_start_exclusive": 60,
         "payments_horizon_age": 180,
         "survival_horizon_age": 150
       }
@@ -52,76 +67,64 @@
     "landmarks": {
       "30": [
         {
-          "model_key": "B0",
-          "display_name": "B0",
-          "mse_skill": 0.0,
-          "mse_skill_percent": 0.0
-        },
-        {
           "model_key": "D1",
-          "display_name": "Ridge (D1)",
+          "display_name": "Ridge",
           "mse_skill": 0.11852231760198617,
           "mse_skill_percent": 11.852231760198617
         },
         {
           "model_key": "D2",
-          "display_name": "D2",
+          "display_name": "Direct boosting",
           "mse_skill": 0.20250573390595084,
           "mse_skill_percent": 20.250573390595083
         },
         {
           "model_key": "D3",
-          "display_name": "D3",
+          "display_name": "Two-part",
           "mse_skill": 0.21941978314758526,
           "mse_skill_percent": 21.941978314758526
         },
         {
           "model_key": "Hybrid-S2a",
-          "display_name": "Hybrid-S2a",
+          "display_name": "Hybrid (binary)",
           "mse_skill": 0.23429040286065683,
           "mse_skill_percent": 23.429040286065682
         },
         {
           "model_key": "Hybrid-S2b",
-          "display_name": "Hybrid-S2b",
+          "display_name": "Hybrid (intervals)",
           "mse_skill": 0.23800992193310788,
           "mse_skill_percent": 23.800992193310787
         }
       ],
       "60": [
         {
-          "model_key": "B0",
-          "display_name": "B0",
-          "mse_skill": 0.0,
-          "mse_skill_percent": 0.0
-        },
-        {
           "model_key": "D1",
-          "display_name": "Ridge (D1)",
+          "display_name": "Ridge",
           "mse_skill": 0.38482108141649696,
           "mse_skill_percent": 38.4821081416497
         },
         {
           "model_key": "D2",
-          "display_name": "D2",
+          "display_name": "Direct boosting",
           "mse_skill": 0.3814257716529643,
           "mse_skill_percent": 38.14257716529643
         },
         {
           "model_key": "D3",
-          "display_name": "D3",
+          "display_name": "Two-part",
           "mse_skill": 0.3969707292782666,
           "mse_skill_percent": 39.69707292782666
         },
         {
           "model_key": "Hybrid-S2a",
-          "display_name": "Hybrid-S2a",
+          "display_name": "Hybrid (binary)",
           "mse_skill": 0.39638367657655726,
           "mse_skill_percent": 39.63836765765573
         },
         {
           "model_key": "Hybrid-S2b",
-          "display_name": "Hybrid-S2b",
+          "display_name": "Hybrid (intervals)",
           "mse_skill": 0.396072697022387,
           "mse_skill_percent": 39.6072697022387
         }
@@ -146,63 +149,63 @@
     "comparisons": [
       {
         "id": "P1",
-        "short_label": "P1: L30 D2 vs B0 (F)",
+        "short_label": "P1  Day 30: Direct boosting \u2212 historical mean (F)",
         "point": -31.830452289522782,
         "bonferroni_ci_low": -32.97985086400372,
         "bonferroni_ci_high": -30.645375631127326
       },
       {
         "id": "P5",
-        "short_label": "P5: L60 D2 vs B0 (F)",
+        "short_label": "P5  Day 60: Direct boosting \u2212 historical mean (F)",
         "point": -54.3769215118605,
         "bonferroni_ci_low": -56.3268007389157,
         "bonferroni_ci_high": -52.423750403611315
       },
       {
         "id": "P9",
-        "short_label": "P9: D2 L60 vs L30 (F)",
+        "short_label": "P9  Direct boosting: Day 60 \u2212 Day 30 (F)",
         "point": -65.41105393531328,
         "bonferroni_ci_low": -68.3153552433465,
         "bonferroni_ci_high": -62.58426784083082
       },
       {
         "id": "P2",
-        "short_label": "P2: L30 D3 vs D2 (F)",
+        "short_label": "P2  Day 30: Two-part \u2212 Direct boosting (F)",
         "point": -2.832937506530641,
         "bonferroni_ci_low": -3.1901207125238202,
         "bonferroni_ci_high": -2.4665193720338405
       },
       {
         "id": "P3",
-        "short_label": "P3: L30 S2a-Full vs D2-R (R)",
+        "short_label": "P3  Day 30: S2a-Full \u2212 D2-R (R)",
         "point": -6.796851095807483,
         "bonferroni_ci_low": -7.519536288562071,
         "bonferroni_ci_high": -6.057595609222948
       },
       {
         "id": "P4",
-        "short_label": "P4: L30 S2b vs S2a (R)",
+        "short_label": "P4  Day 30: S2b \u2212 S2a (R)",
         "point": -0.6487389647584223,
         "bonferroni_ci_low": -0.8662522206139002,
         "bonferroni_ci_high": -0.43246587091002614
       },
       {
         "id": "P6",
-        "short_label": "P6: L60 D3 vs D2 (F)",
+        "short_label": "P6  Day 60: Two-part \u2212 Direct boosting (F)",
         "point": -2.532938037313272,
         "bonferroni_ci_low": -2.9750239103830616,
         "bonferroni_ci_high": -2.1082113058922163
       },
       {
         "id": "P7",
-        "short_label": "P7: L60 S2a-Full vs D2-R (R)",
+        "short_label": "P7  Day 60: S2a-Full \u2212 D2-R (R)",
         "point": -4.976980741532486,
         "bonferroni_ci_low": -5.85005885264211,
         "bonferroni_ci_high": -4.111371238929358
       },
       {
         "id": "P8",
-        "short_label": "P8: L60 S2b vs S2a (R)",
+        "short_label": "P8  Day 60: S2b \u2212 S2a (R)",
         "point": 0.057761866694420405,
         "bonferroni_ci_low": -0.07884440866837324,
         "bonferroni_ci_high": 0.20203630412207077

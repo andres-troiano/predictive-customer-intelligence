@@ -6,7 +6,9 @@ Methods: [Customer Value Modeling](../methodology/customer_value_modeling.md), [
 
 **Held-out snapshot.** On 80,799 mature customers acquired 2016-07-01–2016-09-30, direct gradient boosting (D2) cuts root mean squared error (RMSE) of remaining payments by about 31.83 NTD (10.7%) at day 30 and 54.38 NTD (21.4%) at day 60 versus a frozen historical-mean baseline (B0). Mean squared error (MSE) skill—relative MSE reduction versus that frozen baseline—is 0.203 and 0.381. Among listed full-population forecasts, the lowest observed RMSE is Hybrid-S2b at day 30 (259.74 NTD) and the two-part model (D3) at day 60 (197.78 NTD). These are descriptive rankings, not primary tests of D3 versus hybrids.
 
-![Held-out MSE skill on the full mature population against the frozen historical mean.](../figures/heldout_mse_skill_F.png)
+![How much each model reduces MSE versus the frozen historical mean (held-out F).](../figures/heldout_mse_skill_F.png)
+
+*Descriptive MSE skill on remaining H180 payments. At Day 60 the listed architectures cluster tightly (about 38–40% skill), with Ridge competitive on RMSE; this is not a claim of statistical equivalence.*
 
 ## Evaluation population and targets
 
@@ -23,38 +25,53 @@ H150 supports survival and structured renewal; H180 is the monetary horizon. Sur
 
 ## Early customer value prediction on \(\mathrm{F}\)
 
-Scored (nonnegative) remaining-payment metrics through day 180:
+Scored (nonnegative) remaining-payment metrics through day 180. RMSE/MAE in NTD; skill is MSE reduction versus the frozen historical mean. Mean signed error and aggregate relative error summarize directional bias.
 
-| Model | L30 RMSE | L30 MAE | L30 skill | L30 mean signed | L30 agg. rel. | L60 RMSE | L60 MAE | L60 skill | L60 mean signed | L60 agg. rel. |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Historical mean (B0) | 297.55 | 214.83 | 0.000 | −45.23 | −9.9% | 254.69 | 190.49 | 0.000 | −39.28 | −10.7% |
-| Ridge (D1) | 279.36 | 196.56 | 0.119 | −32.19 | −7.1% | 199.76 | 108.80 | 0.385 | −23.12 | −6.3% |
-| Direct boosting (D2) | 265.72 | 164.62 | 0.203 | −46.09 | −10.1% | 200.31 | 107.67 | 0.381 | −34.28 | −9.4% |
-| Two-part (D3) | 262.89 | 162.00 | 0.219 | −44.29 | −9.7% | 197.78 | 105.98 | 0.397 | −31.38 | −8.6% |
-| Hybrid-S2a | 260.37 | 163.26 | 0.234 | −41.25 | −9.1% | 197.87 | 108.13 | 0.396 | −36.88 | −10.1% |
-| Hybrid-S2b | 259.74 | 162.94 | 0.238 | −43.10 | −9.5% | 197.92 | 107.99 | 0.396 | −36.93 | −10.1% |
+**Day 30**
 
-D3 has the lowest listed MAE at both landmarks. At L60, Ridge has slightly lower observed RMSE than D2; their secondary difference is inconclusive. Absolute D2−B0 RMSE reductions are 31.83 and 54.38 NTD (about 10.7% and 21.4% relative to B0 RMSE).
+| Model | RMSE | MAE | Skill | Mean signed | Agg. rel. |
+|---|---:|---:|---:|---:|---:|
+| Historical mean (B0) | 297.55 | 214.83 | 0.000 | −45.23 | −9.9% |
+| Ridge (D1) | 279.36 | 196.56 | 0.119 | −32.19 | −7.1% |
+| Direct boosting (D2) | 265.72 | 164.62 | 0.203 | −46.09 | −10.1% |
+| Two-part (D3) | 262.89 | 162.00 | 0.219 | −44.29 | −9.7% |
+| Hybrid-S2a | 260.37 | 163.26 | 0.234 | −41.25 | −9.1% |
+| Hybrid-S2b | 259.74 | 162.94 | 0.238 | −43.10 | −9.5% |
+
+**Day 60**
+
+| Model | RMSE | MAE | Skill | Mean signed | Agg. rel. |
+|---|---:|---:|---:|---:|---:|
+| Historical mean (B0) | 254.69 | 190.49 | 0.000 | −39.28 | −10.7% |
+| Ridge (D1) | 199.76 | 108.80 | 0.385 | −23.12 | −6.3% |
+| Direct boosting (D2) | 200.31 | 107.67 | 0.381 | −34.28 | −9.4% |
+| Two-part (D3) | 197.78 | 105.98 | 0.397 | −31.38 | −8.6% |
+| Hybrid-S2a | 197.87 | 108.13 | 0.396 | −36.88 | −10.1% |
+| Hybrid-S2b | 197.92 | 107.99 | 0.396 | −36.93 | −10.1% |
+
+Among listed forecasts, Hybrid-S2b has the lowest Day-30 RMSE and D3 the lowest Day-60 RMSE; D3 has the lowest listed MAE at both landmarks. These are descriptive rankings. Supported primary comparisons are the nine Bonferroni-adjusted ΔRMSE contrasts below—not a universal superiority claim. At Day 60, Ridge has slightly lower observed RMSE than D2; that secondary difference is inconclusive. Absolute D2−B0 RMSE reductions are 31.83 and 54.38 NTD (about 10.7% and 21.4% relative to B0 RMSE).
 
 ## Primary statistical evidence
 
 Estimand: \(\Delta\mathrm{RMSE}=\mathrm{RMSE}_A-\mathrm{RMSE}_B\) on remaining H180 payments (scored); **negative favors \(A\)**. Ten thousand customer bootstraps; Bonferroni-adjusted intervals target 95% **family** coverage for nine prespecified contrasts (\(k=9\); per-contrast quantile level about 99.44%). Only these nine \(\Delta\mathrm{RMSE}\) contrasts receive that adjustment.
 
-| ID | Contrast | Pop. | Landmark | \(\Delta\)RMSE | Nominal 95% CI | Bonferroni-adjusted CI | Adj. excludes 0? |
+| ID | Contrast | Pop. | Day | ΔRMSE | Nominal 95% CI | Bonferroni-adjusted CI | Excl. 0? |
 |---|---|---|---|---:|---|---|:---:|
-| P1 | D2 − B0 | F | L30 | −31.83 | [−32.64, −31.03] | [−32.98, −30.65] | yes |
-| P2 | D3 − D2 | F | L30 | −2.83 | [−3.09, −2.57] | [−3.19, −2.47] | yes |
-| P3 | S2a-Full − D2-R | R | L30 | −6.80 | [−7.32, −6.27] | [−7.52, −6.06] | yes |
-| P4 | S2b-Full − S2a-Full | R | L30 | −0.65 | [−0.80, −0.49] | [−0.87, −0.43] | yes |
-| P5 | D2 − B0 | F | L60 | −54.38 | [−55.77, −53.00] | [−56.33, −52.42] | yes |
-| P6 | D3 − D2 | F | L60 | −2.53 | [−2.83, −2.23] | [−2.98, −2.11] | yes |
-| P7 | S2a-Full − D2-R | R | L60 | −4.98 | [−5.59, −4.36] | [−5.85, −4.11] | yes |
-| P8 | S2b-Full − S2a-Full | R | L60 | +0.06 | [−0.04, 0.16] | [−0.08, 0.20] | no |
-| P9 | D2@L60 − D2@L30 | F | paired | −65.41 | [−67.48, −63.41] | [−68.32, −62.58] | yes |
+| P1 | D2 − B0 | F | 30 | −31.83 | [−32.64, −31.03] | [−32.98, −30.65] | yes |
+| P2 | D3 − D2 | F | 30 | −2.83 | [−3.09, −2.57] | [−3.19, −2.47] | yes |
+| P3 | S2a-Full − D2-R | R | 30 | −6.80 | [−7.32, −6.27] | [−7.52, −6.06] | yes |
+| P4 | S2b-Full − S2a-Full | R | 30 | −0.65 | [−0.80, −0.49] | [−0.87, −0.43] | yes |
+| P5 | D2 − B0 | F | 60 | −54.38 | [−55.77, −53.00] | [−56.33, −52.42] | yes |
+| P6 | D3 − D2 | F | 60 | −2.53 | [−2.83, −2.23] | [−2.98, −2.11] | yes |
+| P7 | S2a-Full − D2-R | R | 60 | −4.98 | [−5.59, −4.36] | [−5.85, −4.11] | yes |
+| P8 | S2b-Full − S2a-Full | R | 60 | +0.06 | [−0.04, 0.16] | [−0.08, 0.20] | no |
+| P9 | D2@60 − D2@30 | F | paired | −65.41 | [−67.48, −63.41] | [−68.32, −62.58] | yes |
 
-![Nine primary ΔRMSE contrasts with Bonferroni-adjusted intervals (two panels).](../figures/primary_delta_rmse_forest.png)
+![Nine primary ΔRMSE contrasts with Bonferroni-adjusted intervals (two panels; different horizontal scales).](../figures/primary_delta_rmse_forest.png)
 
-**Once:** five contrasts (P1, P2, P4, P5, P9) agree in direction with development validation and exclude zero after adjustment; three (P3, P6, P7) reverse direction relative to validation and exclude zero; P8 includes zero. A reversal compares different fits and cohorts; it is not a formal test of a change in effect.
+*Negative favors the first model in each contrast. Panels use different horizontal scales; both show a zero reference. P8’s adjusted interval includes zero.*
+
+Five contrasts (P1, P2, P4, P5, P9) agree in direction with development validation and exclude zero after adjustment; three (P3, P6, P7) reverse direction relative to validation and exclude zero; P8 includes zero. A reversal compares different fits and cohorts; it is not a formal test of a change in effect.
 
 ## Value of waiting
 
@@ -80,36 +97,44 @@ S1-Full versus D2-150 on S (H150; nominal intervals): L30 \(\Delta\mathrm{RMSE}\
 
 Diagnostic Full−Temporal decomposition for S2a (\(\Delta\mathrm{MSE}\) in NTD²; negative favors Full weights):
 
-| Period | Landmark | Prob. component \(A\) | Cross term \(B\) | \(\Delta\mathrm{MSE}\) |
+| Period | Day | Prob. component | Cross-term difference | Total ΔMSE |
 |---|---|---:|---:|---:|
-| Validation | L30 | −1635 | +5379 | +3744 |
-| Held-out | L30 | −3079 | −3858 | −6936 |
-| Validation | L60 | −1719 | +3730 | +2011 |
-| Held-out | L60 | −532 | +451 | −82 |
+| Validation | 30 | −1635 | +5379 | +3744 |
+| Held-out | 30 | −3079 | −3858 | −6936 |
+| Validation | 60 | −1719 | +3730 | +2011 |
+| Held-out | 60 | −532 | +451 | −82 |
 
-![S2a Full−Temporal MSE decomposition (validation and held-out).](../figures/s2a_full_minus_temporal_decomp.png)
+Displayed components are independently rounded; their sum can differ slightly from the displayed total.
 
-The L30 cross-term difference changes sign across periods. At held-out L60 the positive cross term offsets most of the probability-component advantage. Survival miscalibration does **not** guarantee signed payment bias whenever amount contrasts are large—signs, weights, and conditional monetary errors jointly determine the outcome.
+![S2a Full−Temporal monetary MSE decomposition (validation and held-out).](../figures/s2a_full_minus_temporal_decomp.png)
+
+*Diagnostic. Negative ΔMSE favors Full. The probability component favors Full in all four settings; the cross-term difference can change the monetary ordering. Held-out Day 60 nearly cancels—no established monetary advantage from that near-zero total.*
+
+The Day-30 cross-term difference changes sign across periods. At held-out Day 60 the positive cross term offsets most of the probability-component advantage. Survival miscalibration does **not** guarantee signed payment bias whenever amount contrasts are large—signs, weights, and conditional monetary errors jointly determine the outcome.
 
 ## Ranking and aggregate prediction
 
 Value capture at 20% of \(\mathrm{F}\) (fraction of total remaining payments): at L60, D3 captures 30.3% versus 20% random and 37.9% retrospective perfect ranking. Good individual RMSE can coexist with systematic underprediction: D3 underpredicts aggregate remaining payments by 8.6% at L60.
 
-Monthly signed errors (D2, held-out F, L60) remain negative across 2016-07–2016-09 acquisition months, with relative shortfalls on the order of several to about 13% depending on month and model (cohort diagnostics).
+Monthly signed aggregate relative errors for D2 on held-out \(\mathrm{F}\) at Day 60 (remaining-payment totals by acquisition month): about **−6.1%** (2016-07), **−8.6%** (2016-08), and **−14.8%** (2016-09).
 
 ## Commercial transitions and error concentration
 
-![Retrospective plan/price-change shares of customers, D2 SSE, and net underprediction.](../figures/commercial_transition_shares.png)
+![Customers who subsequently changed plan or price: share of customers, squared error, and net underprediction.](../figures/commercial_transition_shares.png)
 
-At day 60, **7.9%** of customers subsequently changed plan or price within \((T,A+180]\). They accounted for **52.5%** of D2 squared error and about **72%** of D2’s net underprediction (signed contribution). At day 30 the corresponding shares are about 9.8%, 40.0%, and 64.9%. Membership uses future events and cannot be a prediction-time feature. Bias shares are post-hoc descriptive.
+*Held-out direct boosting; remaining payments through day 180. Net underprediction share is the group’s contribution to total signed underprediction, not its relative prediction error.*
+
+At Day 60, **7.9%** of customers subsequently changed plan or price within \((T,A+180]\). They accounted for **52.5%** of D2 squared error and about **72%** of D2’s net underprediction (signed contribution). At Day 30 the corresponding shares are about 9.8%, 40.0%, and 64.9%. Membership uses future events and cannot be a prediction-time feature. Bias shares are post-hoc descriptive.
 
 ## Segment heterogeneity
 
 \(\mathrm{R}\setminus\mathrm{S}\) is an observable heterogeneous group—often longer-duration plans—not merely “poor observability.”
 
-![Signed segment contributions to SSE reduction (exploratory).](../figures/segment_sse_contributions.png)
+![Exploratory signed segment contributions to SSE reduction versus direct boosting.](../figures/segment_sse_contributions.png)
 
-At L30, \(\mathrm{S}\) is 86.1% of \(\mathrm{F}\) and accounts for 79.7% of the D3−D2 SSE improvement—a large total share that need not be disproportionate per customer. At L60, \(\mathrm{R}\setminus\mathrm{S}\) is 11.7% of \(\mathrm{F}\) but accounts for 92.1% of D3−D2 and 89.8% of Hybrid-S2a−D2 SSE improvements. This landmark pattern is distinct from the P6 validation-to-held-out reversal.
+*Post-hoc. Segments \(S\subseteq R\subseteq F\) are mutually exclusive as \(S\), \(R\setminus S\), and \(F\setminus R\). Positive favors the first-named model.*
+
+At Day 30, \(\mathrm{S}\) is 86.1% of \(\mathrm{F}\) and accounts for 79.7% of the D3−D2 SSE improvement—a large total share that need not be disproportionate per customer. At Day 60, \(\mathrm{R}\setminus\mathrm{S}\) is 11.7% of \(\mathrm{F}\) but accounts for 92.1% of D3−D2 and 89.8% of Hybrid-S2a−D2 SSE improvements. This landmark pattern is distinct from the P6 validation-to-held-out reversal.
 
 ## Limitations and conclusions
 

@@ -66,9 +66,13 @@ Among confirmed acquisition-anchored events in development, residual event times
 
 ![Empirical hazard of first effective churn by acquisition age in the development population.](../figures/empirical_hazard_by_acquisition_age.png)
 
+*Grouped interval hazards on half-open acquisition-age intervals \([t_0,t_1)\): (events in the interval) / (customers still at risk at \(t_0\)). Interval lengths differ, so these conditional probabilities are not directly comparable daily rates.*
+
 The plotted quantities are **grouped interval hazards**, not daily hazards: for each half-open acquisition-age interval $[t_0, t_1)$, the estimate is (events with times in the interval) / (customers still at risk at $t_0$), among the KM risk set of 115,338. The interval **[30, 45)** has 14,271 events among 113,408 customers entering the interval, for an empirical hazard ≈ **0.126**. Hazards remain elevated near later cycle intervals. Observable active-entitlement share declines with age while mean cumulative recorded payments rise; training remains higher on cumulative payments, consistent with higher initial ticket size:
 
 ![Observable active-entitlement share and mean cumulative recorded payments by customer age, training versus validation.](../figures/entitlement_and_payments_by_age.png)
+
+*As entitlement declines with age, cumulative recorded payments rise—motivating joint retention and early customer-value modeling under a shared acquisition clock.*
 
 At acquisition age 180, partition-averaged active entitlement is about **0.72** (training) versus **0.77** (validation); mean cumulative payments are about **827** NTD versus **684** NTD (complete-follow-up denominators; incomplete follow-up is not coerced to zero).
 

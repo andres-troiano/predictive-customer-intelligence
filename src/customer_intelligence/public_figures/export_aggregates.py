@@ -25,30 +25,30 @@ _FORBIDDEN_KEY_RE = re.compile(
     re.IGNORECASE,
 )
 
-DISPLAY_MODEL = {
-    "B0": "B0",
-    "D1": "Ridge (D1)",
-    "D2": "D2",
-    "D3": "D3",
-    "Hybrid-S2a": "Hybrid-S2a",
-    "Hybrid-S2b": "Hybrid-S2b",
+# Descriptive labels for README-facing skill chart (B0 omitted: skill is 0 by definition)
+DISPLAY_MODEL_SKILL = {
+    "D1": "Ridge",
+    "D2": "Direct boosting",
+    "D3": "Two-part",
+    "Hybrid-S2a": "Hybrid (binary)",
+    "Hybrid-S2b": "Hybrid (intervals)",
 }
 
-_SKILL_MODELS = ("B0", "D1", "D2", "D3", "Hybrid-S2a", "Hybrid-S2b")
+_SKILL_MODELS = ("D1", "D2", "D3", "Hybrid-S2a", "Hybrid-S2b")
 
 _PRIMARY_ORDER_TOP = ("P1", "P5", "P9")
 _PRIMARY_ORDER_BOTTOM = ("P2", "P3", "P4", "P6", "P7", "P8")
 
 _SHORT_LABELS = {
-    "P1": "P1: L30 D2 vs B0 (F)",
-    "P2": "P2: L30 D3 vs D2 (F)",
-    "P3": "P3: L30 S2a-Full vs D2-R (R)",
-    "P4": "P4: L30 S2b vs S2a (R)",
-    "P5": "P5: L60 D2 vs B0 (F)",
-    "P6": "P6: L60 D3 vs D2 (F)",
-    "P7": "P7: L60 S2a-Full vs D2-R (R)",
-    "P8": "P8: L60 S2b vs S2a (R)",
-    "P9": "P9: D2 L60 vs L30 (F)",
+    "P1": "P1  Day 30: Direct boosting − historical mean (F)",
+    "P2": "P2  Day 30: Two-part − Direct boosting (F)",
+    "P3": "P3  Day 30: S2a-Full − D2-R (R)",
+    "P4": "P4  Day 30: S2b − S2a (R)",
+    "P5": "P5  Day 60: Direct boosting − historical mean (F)",
+    "P6": "P6  Day 60: Two-part − Direct boosting (F)",
+    "P7": "P7  Day 60: S2a-Full − D2-R (R)",
+    "P8": "P8  Day 60: S2b − S2a (R)",
+    "P9": "P9  Direct boosting: Day 60 − Day 30 (F)",
 }
 
 
@@ -89,7 +89,7 @@ def _mse_skill_row(monetary: dict[str, Any], landmark: int) -> list[dict[str, An
         rows.append(
             {
                 "model_key": model,
-                "display_name": DISPLAY_MODEL[model],
+                "display_name": DISPLAY_MODEL_SKILL[model],
                 "mse_skill": float(r["mse_skill"]),
                 "mse_skill_percent": float(r["mse_skill"]) * 100.0,
             }
@@ -256,18 +256,27 @@ def _survival_ranking_calibration(survival: dict[str, Any]) -> dict[str, Any]:
 
 def _experimental_timeline() -> dict[str, Any]:
     return {
-        "description": "Abstract acquisition-age schematic (no calendar partition dates).",
-        "customer_age_axis_max": 210,
+        "description": (
+            "Acquisition-age schematic through day 180. An effective churn event at "
+            "age t requires 30 subsequent days for confirmation; the 150–180 band "
+            "illustrates confirmation for the latest H150-eligible event (not that "
+            "grace applies only at day 150)."
+        ),
+        "customer_age_axis_max": 180,
+        "tick_ages": [0, 30, 60, 90, 120, 150, 180],
+        "confirmation_window": {"start_age": 150, "end_age": 180},
         "rows": [
             {
                 "landmark": 30,
                 "observed_through_age": 30,
+                "payments_start_exclusive": 30,
                 "payments_horizon_age": 180,
                 "survival_horizon_age": 150,
             },
             {
                 "landmark": 60,
                 "observed_through_age": 60,
+                "payments_start_exclusive": 60,
                 "payments_horizon_age": 180,
                 "survival_horizon_age": 150,
             },
@@ -319,9 +328,9 @@ Source bundle: `artifacts/public_figures/figure_data.json` (schema `m5_public_fi
 
 | Key | Description |
 |-----|-------------|
-| `commercial_transition_shares` | Held-out D2 `any_plan_or_price_change` group: customer %, SSE %, signed aggregate bias % at L30/L60. |
-| `experimental_timeline` | Abstract acquisition-age windows for L30/L60 (payments to 180d, survival to 150d, +30d grace after event). |
-| `heldout_mse_skill_F` | Population F, horizon H180: MSE skill vs B0 (`mse_skill_percent` = skill×100). |
+| `commercial_transition_shares` | Held-out D2 plan/price-change group: customer %, SSE %, signed underprediction share % at Day 30/60. |
+| `experimental_timeline` | Acquisition-age windows through day 180; survival to 150; confirmation band 150–180 for latest eligible event. |
+| `heldout_mse_skill_F` | Population F, H180: MSE skill vs historical mean (B0 omitted; skill 0 by definition). |
 | `primary_delta_rmse_forest` | Primary pairwise ΔRMSE (NTD) with Bonferroni CI; negative favors first model in label. |
 | `s2a_full_minus_temporal_decomp` | S2a Full−Temporal decomposition: A (prob² diff), B (cross term), ΔMSE (NTD²); validation from `validation_vs_heldout.findings`, held-out from `diag_s2_decomposition`. |
 | `segment_sse_contributions` | D3 vs D2 and Hybrid-S2a vs D2 signed SSE improvement by S / R∖S / F∖R (NTD² and millions NTD²). |
