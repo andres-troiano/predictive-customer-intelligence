@@ -2,7 +2,7 @@
 
 This appendix summarizes the principal analytical entities and fields used by the pipelines. It is derived from dbt models, lifecycle and landmark construction code, feature catalogs, and modeling configuration. Raw competition schemas are not reproduced in full. Customer-level values are never shown; examples are synthetic where needed.
 
-Related chapters: [data and population](../methodology/data_and_population.md), [lifecycle](../methodology/subscription_lifecycle.md), [evaluation protocol](../methodology/evaluation_protocol.md), [survival modeling](../methodology/survival_modeling.md).
+Related chapters: [data and population](../methodology/data_and_population.md), [lifecycle](../methodology/subscription_lifecycle.md), [evaluation protocol](../methodology/evaluation_protocol.md), [survival modeling](../methodology/survival_modeling.md), [customer value modeling](../methodology/customer_value_modeling.md).
 
 ## 1. Entity catalog
 
@@ -18,7 +18,7 @@ Related chapters: [data and population](../methodology/data_and_population.md), 
 | `int_entitlement_intervals` | Claimed coverage updates | Interval | `(msno, episode_id, interval_id)` | Reconstruction | Diagnostics |
 | `int_subscription_episodes` | Episode summaries | Episode | `(msno, episode_id)` | Reconstruction | Churn / reactivation |
 | `int_customer_lifecycle` | Customer lifecycle summary | Customer | `msno` | Episodes | Landmarks |
-| Landmark analytical table | PIT features + labels | `(msno, landmark_days)` | `(msno, landmark_days)` | Lifecycle + payments | Survival / CLV |
+| Landmark analytical table | Point-in-time features + labels | `(msno, landmark_days)` | `(msno, landmark_days)` | Lifecycle + payments | Survival / monetary |
 | `survival_customers` (interim) | Modeling customer table | `(msno, landmark_days)` | `(msno, landmark_days)` | Landmarks + as-of labels | KM, logistic models |
 | Person-period train rows | Discrete-time likelihood | `(msno, landmark, residual_day)` | Composite | Survival customers | Model fitting |
 | Validation prediction grid | Full residual grid | `(msno, landmark, residual_day)` | Composite | Survival customers | Scoring |
@@ -59,7 +59,7 @@ Customer-level parquet/DuckDB outputs remain local and unpublished.
 | `landmark_lifecycle_state` | Acquisition-anchored observable state at landmark | End of landmark day (prefix) | Eligibility / diagnostics |
 | `remaining_entitlement_days` | $r$: acquisition-episode last expiration date minus landmark when observably active ($r = 0$ if expiration equals landmark) | Landmark | Predictor (Temporal + Full) |
 | `survival_risk_set_eligible` | Inclusive-active first-episode risk-set flag | Landmark | Eligibility |
-| `structured_comparator_eligible` | Risk set ∩ unambiguous observable 30-day plan | Landmark | Eligibility (planned CLV) |
+| `structured_comparator_eligible` | Risk set ∩ unambiguous observable 30-day plan | Landmark | Eligibility (population \(S\)) |
 | `prefix_acquisition_anchor_unresolved` | Prefix-only unresolved acquisition entitlement | Landmark | Quality / exclusion |
 
 ## 5. Landmark predictor allowlist (survival)
@@ -111,19 +111,46 @@ For `observable_plan_days` (and any other static categoricals in the Full specif
 | `observation_cutoff` | $C_{\mathrm{obs}}$ used for as-of labeling | Metadata |
 | `followup_complete_h150` | Whether H150 was fully ascertainable under $C_{\mathrm{obs}}$ | Diagnostics |
 
-## 7. Monetary label fields (planned modeling)
+## 7. Monetary populations, labels, and prediction components
 
-Landmark monetary fields follow the evaluation protocol identity:
+Landmark monetary fields follow the evaluation-protocol identity ([customer value modeling](../methodology/customer_value_modeling.md)):
 
 | Field (logical) | Definition | Role |
 |---|---|---|
-| Observed H180 payments through $T$ | Eligible payments with $A \le t \le T$ | Known component |
-| Remaining H180 payments after $T$ | Eligible payments with $T < t \le A+180$ | **Target** |
-| Total H180 payments | Eligible payments with $A \le t \le A+180$ | Reconciliation |
-| Monetary maturity flag | $A+180$ on/before relevant observation end | Eligibility |
+| Observed H180 payments through $T$ | Eligible payments with $A \le t \le T$ | Known component \(P(T)\) |
+| Remaining H180 payments after $T$ | Eligible payments with \(T < t \le A+180\) | Primary target \(Y_L\) |
+| Total H180 payments | Eligible payments with \(A \le t \le A+180\) | Reconciliation |
+| Monetary maturity flag | \(A+180\) on/before the relevant observation end | Eligibility for population \(F\) |
+| Population \(F\) | Mature customers with usable \(Y_L\) | Full monetary evaluation |
+| Population \(R\) | \(F\) ∩ inclusive-active first-episode survival risk set | Survival-conditioned scoring |
+| Population \(S\) | \(R\) ∩ unambiguous observable 30-day plan at \(T\) | Structured renewal support |
 
-Incomplete follow-up → null remaining target (never coerced zero). Field names in code may evolve when monetary models are implemented; the estimand is fixed.
+Incomplete follow-up → null remaining target (never coerced zero).
+
+### 7.1 Model families (identifiers)
+
+| Identifier | Descriptive name | Typical score columns |
+|---|---|---|
+| B0 / B0-R / B0-S | Frozen historical mean by population and landmark | Constant mean \(\widehat Y\) |
+| D1 | Ridge regression | Linear \(\widehat Y\) |
+| D2 / D2-R | Direct histogram gradient boosting (F-trained / R-trained) | Nonlinear \(\widehat Y\) |
+| D3 | Two-part (occurrence × positive amount) | \(\widehat p \times \widehat m\) |
+| S1 | Structured renewal (H150 support) | Schedule × price proxy × survival weights |
+| S2a | Survival-conditioned (binary terminal scenarios) | Scenario regressions × scenario probabilities |
+| S2b | Survival-conditioned (multi-interval churn-time scenarios) | Interval regressions × interval probabilities |
+| Hybrid-S2a / Hybrid-S2b | Route \(R\) through S2*; complement \(F\setminus R\) through D2 | Routed \(\widehat Y\) |
+
+Scenario probabilities are derived from landmark-conditional survival curves; realized future scenarios are never used at inference. Nonnegative projection may be applied to scored remaining-payment predictions before RMSE evaluation.
+
+### 7.2 Retrospective diagnostic flags (not prediction-time features)
+
+| Concept | Definition | Use |
+|---|---|---|
+| Subsequent plan/price change | Observable plan or price differs after \(T\) within the payment window | Retrospective error concentration |
+| Commercial-transition groups | Prespecified retrospective partitions of customers by later billing path | Descriptive SSE / bias shares |
+
+These flags depend on future events relative to \(T\) and must not be treated as landmark features.
 
 ## 8. Extension notes
 
-Monetary modeling fields in Section 7 follow the evaluation-protocol estimand. When customer-value models are implemented, model-specific prediction columns and engineered monetary features can be added here while preserving the distinction between raw source columns, point-in-time predictors, eligibility flags, and evaluation labels.
+Preserve the distinction between raw source columns, point-in-time predictors, eligibility flags, evaluation labels, and model score columns. Customer-level prediction frames remain local and unpublished.

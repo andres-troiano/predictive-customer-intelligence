@@ -1,6 +1,6 @@
 # Discrete-Time Survival Modeling for Subscription Churn
 
-At 30 and 60 days after acquisition, we estimate the probability that a customer remains in the original acquisition-episode tenure through each subsequent residual day up to acquisition age 150. Predictions use only information available at the landmark date, among customers who are observably entitled in that episode under the inclusive-active risk set. Evaluation rules appear in the [temporal evaluation protocol](evaluation_protocol.md); lifecycle definitions appear in [subscription lifecycle reconstruction](subscription_lifecycle.md). Quantitative validation results appear in [Predicting Subscription Churn with Discrete-Time Survival Models](../research/survival_results.md).
+At 30 and 60 days after acquisition, we estimate the probability that a customer remains in the original acquisition-episode tenure through each subsequent residual day up to acquisition age 150. Predictions use only information available at the landmark date, among customers who are observably entitled in that episode under the inclusive-active risk set. Evaluation rules appear in the [temporal evaluation protocol](evaluation_protocol.md); lifecycle definitions appear in [subscription lifecycle reconstruction](subscription_lifecycle.md). Quantitative results—including final held-out evaluation—appear in [Predicting Subscription Churn with Discrete-Time Survival Models](../research/survival_results.md). Downstream monetary uses of survival probabilities are specified in [Customer Value Modeling](customer_value_modeling.md).
 
 The estimator used for current scientific results is an L2-regularized discrete-time logistic hazard model optimized with L-BFGS-B under a reduced parameterization that removes constant columns while preserving the intended regularization geometry.
 
@@ -12,7 +12,7 @@ Survival curves support:
 
 - Risk ranking for retention prioritization.
 - Temporal calibration assessment.
-- Later structured approximations to renewal-linked payments (planned), which require survival/renewal probabilities rather than a single fixed-horizon class label.
+- Structured renewal approximations and survival-conditioned monetary prediction, which require survival or renewal probabilities rather than a single fixed-horizon class label ([customer value modeling](customer_value_modeling.md)).
 
 Fixed-horizon classification at one day (for example “churn by day 150”) discards intermediate timing. Discrete-time hazards retain daily structure aligned with calendar-day records and billing-cycle concentration of events.
 
@@ -237,13 +237,13 @@ $$
 
 Selection: lowest validation MeanDailyBrier; ties → smaller $C$.
 
-A separate numerical-optimization appendix will document the historical investigation that motivated this corrected procedure. That history is not required to reproduce the primary pipeline.
+The historical investigation that motivated this corrected procedure is documented in [Numerical Optimization and Convergence Diagnostics](../appendices/numerical_optimization.md). That history is not required to reproduce the primary pipeline.
 
 ## 9. Prediction and evaluation
 
 ### 9.1 Individual curves
 
-For each validation customer and specification, the model predicts hazards on the **full** residual grid $0,\ldots,D$ independently of realized outcomes, then maps hazards to survival. Customers are ordered and joined by explicit identifiers (`msno` within landmark), not by implicit row position.
+For each scored customer and specification, the model predicts hazards on the **full** residual grid $0,\ldots,D$ independently of realized outcomes, then maps hazards to survival. Customers are ordered and joined by explicit identifiers (`msno` within landmark), not by implicit row position. Held-out scoring uses the same outcome-blind residual grid after the pooled final refit ([evaluation protocol](evaluation_protocol.md)).
 
 ### 9.2 Scores
 

@@ -1,6 +1,6 @@
 # Data Sources and Analytical Population
 
-Subscription businesses need early estimates of retention and monetization for recently acquired customers, before cohorts have fully matured. This chapter defines the data sources, payment rules, and analytical customer population that support those estimates: what information is available, how recorded payments are identified, and which customers enter the predictive analyses. Companion chapters describe [subscription lifecycle reconstruction](subscription_lifecycle.md), the [temporal evaluation protocol](evaluation_protocol.md), and [survival modeling](survival_modeling.md). Field-level definitions appear in the [analytical data dictionary](../appendices/data_dictionary.md).
+Subscription businesses need early estimates of retention and monetization for recently acquired customers, before cohorts have fully matured. This chapter defines the data sources, payment rules, and analytical customer population that support those estimates: what information is available, how recorded payments are identified, and which customers enter the predictive analyses. Companion chapters describe [subscription lifecycle reconstruction](subscription_lifecycle.md), the [temporal evaluation protocol](evaluation_protocol.md), [survival modeling](survival_modeling.md), and [customer value modeling](customer_value_modeling.md). Field-level definitions appear in the [analytical data dictionary](../appendices/data_dictionary.md).
 
 ## 1. Research setting
 
@@ -8,9 +8,9 @@ The present work studies how early transaction and entitlement history can suppo
 
 - Description of retention, renewal timing, and reactivation.
 - Prediction of time to first effective churn after early landmarks.
-- Subsequent estimation of remaining recorded payments over a restricted horizon (planned monetary modeling).
+- Estimation of remaining recorded payments over a restricted horizon through acquisition day 180.
 
-The survival analysis targets landmark-conditional first-churn risk among customers who remain observably entitled in their acquisition episode. Monetary modeling of remaining payments is a planned extension that reuses the same population, landmarks, and information rules; it is specified in the evaluation protocol but is not claimed as already complete.
+The survival analysis targets landmark-conditional first-churn risk among customers who remain observably entitled in their acquisition episode. Monetary modeling reuses the same acquisition population, landmarks, and information rules under different eligibility filters and targets, as fixed in the evaluation protocol and [customer value modeling](customer_value_modeling.md).
 
 ## 2. Dataset origin and scope
 
@@ -137,7 +137,7 @@ Implementation uses DuckDB with dbt for SQL models and Python for lifecycle reco
 
 - Descriptive cohort and retention analysis uses development partitions of the analytical population.
 - Survival modeling uses inclusive-active landmark risk sets and as-of observation cutoffs ([evaluation protocol](evaluation_protocol.md)).
-- Planned monetary models use remaining H180 recorded payments for mature customers, retaining churned and reactivated members in the evaluation population.
+- Monetary models use remaining H180 recorded payments for mature customers, retaining churned and reactivated members in the full monetary evaluation population ([customer value modeling](customer_value_modeling.md)).
 
 ## 6. Data quality and limitations
 

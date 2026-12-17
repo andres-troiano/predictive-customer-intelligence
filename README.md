@@ -1,72 +1,76 @@
 # Predictive Customer Intelligence
 
-How early can we identify customers who are likely to churn? How much can their first few weeks of subscription activity tell us about later retention—and, eventually, about remaining recorded payments?
+**Early customer value prediction, subscription survival and churn modeling with KKBox data**
 
-This project studies those questions using transaction histories from [KKBox](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge), a music streaming subscription service. It reconstructs subscription lifecycles, describes cohort retention and reactivation, and fits discrete-time survival models under a shared chronological evaluation design. At **30 days after acquisition**, among validation customers still observably entitled in their first subscription episode, the highest-risk **20%** account for about **44.5%** of first-churn events through acquisition day **150** (including churn on the prediction day itself). That result is development validation performance, not final out-of-time evaluation.
+How early can we predict customer value?
 
-Restricted-horizon prediction of remaining recorded payment **amounts** and held-out scoring are specified but not yet complete. Cancellation, expiration, and confirmed churn are kept distinct. Listening logs are out of scope. Competition data are acquired independently and not redistributed here.
+How much will a new subscriber pay over their first six months? Can we predict that from their first month of activity? How much accuracy do we gain by waiting another month?
 
-## Research questions
+This project investigates those questions using subscription and payment histories from [KKBox](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge), a music streaming service. It reconstructs subscription lifecycles, models first-episode churn with discrete-time survival methods, and predicts remaining recorded eligible payments through day 180 from acquisition. It also examines whether explicitly modeling churn improves customer-value forecasts.
 
-- How does first-episode churn risk evolve over early tenure?
-- How much signal is in early billing timing and transaction history?
-- Can high-risk customers be identified before day 150 from acquisition?
-- How reliable are the resulting survival probabilities?
-- What do these patterns imply for estimating remaining recorded payments?
+The final evaluation covers **80,799** customers acquired in a later time period. Models were refit on earlier acquisitions and held-out predictions were frozen before outcomes were scored.
 
 ## Key findings
 
-Descriptive results use development acquisitions only (held-out excluded). Predictive metrics use the corrected validation experiment.
+Held-out results for remaining eligible payments through acquisition day 180 (New Taiwan dollars), scored with a nonnegative projection of model outputs:
 
-- About **71%** of development customers remain free of confirmed first-episode churn through day 150 from acquisition.
-- Churn concentrates near **monthly billing boundaries**.
-- About **one-third** of customers with confirmed first churn by day 150 reactivate within 180 days of acquisition.
-- Models that use early subscription timing beat a population Kaplan–Meier benchmark; adding plan, payment, and history features improves further.
-- Absolute survival probabilities remain imperfectly calibrated locally, so they should not be plugged naively into economic formulas.
+- Direct gradient boosting reduced MSE by about **20%** at day 30 and **38%** at day 60 relative to a frozen historical-mean baseline on the full mature population.
+- Waiting until day 60 reduced that direct model’s MSE by about **43%** on the same customers, reflecting both a shorter remaining payment window and additional observed history.
+- Survival-conditioned monetary prediction improved over a specialized direct model trained on the survival risk set, reversing the development-validation ordering for that primary comparison.
+- At day 60, **7.9%** of customers with a subsequent plan or price change (identified retrospectively over the payment window) accounted for **52.5%** of the direct model’s squared error. This is a retrospective diagnostic, not a prediction-time feature.
+- In the day-60 survival population, the highest-risk **20%** under the Full survival model captured about **63%** of first-episode churn through day 150, while absolute survival probabilities substantially overstated churn (about −7 percentage points at the terminal horizon).
 
-## Approach
+Recorded eligible payments are not accounting revenue or profit. First-episode churn is not lifetime value. No causal campaign effects are claimed.
 
-The pipeline (Python, DuckDB/dbt, NumPy/SciPy/scikit-learn, managed with [`uv`](https://docs.astral.sh/uv/)):
+## Prediction task and timeline
 
-1. Ingest transactions and membership records with quality checks.
-2. Define a registration-aligned paid-acquisition population and recorded eligible payments.
-3. Reconstruct entitlement, episodes, effective churn, a 30-day grace confirmation rule, and reactivation.
-4. Build point-in-time customer snapshots at **day 30** and **day 60** after acquisition (L30 / L60).
-5. Evaluate under chronological acquisition windows.
-6. Benchmark with Kaplan–Meier and fit nested discrete-time logistic hazards (timing-only vs fuller history).
-7. Assess ranking, calibration, risk concentration, and uncertainty.
+| Item | Definition |
+|---|---|
+| Acquisition date \(A\) | First recorded eligible payment |
+| Landmarks | Day 30 and day 60 after acquisition (\(T = A + L\)) |
+| Survival horizon | Day 150 from acquisition |
+| Monetary horizon | Day 180 from acquisition |
+| Primary monetary target | Remaining eligible payments after the landmark through day 180 |
+| Held-out acquisitions | 2016-07-01 through 2016-09-30 |
+| Observation end | 2017-03-31 |
 
-Billing-aligned churn and valid same-day (day-zero) events motivate discrete-time daily hazards. Primary survival evaluation runs through **day 150** from acquisition (H150). Planned monetary labels use recorded payments through **day 180** (H180).
+Models use only information available at the landmark. Development data support selection; a pooled final refit precedes held-out scoring. Populations nest: structured monthly-plan customers \(S\) ⊆ survival risk set \(R\) ⊆ mature monetary population \(F\).
 
-## Selected predictive results
+## Modeling approaches
 
-Corrected validation results for customers still entitled in their first episode at the landmark. **Mean Daily Brier** averages daily squared survival errors over the remaining days through day 150—**lower is better**. Risk capture is the share of day-150 first-churn events among the highest-risk targeting fraction.
+| Family | Role |
+|---|---|
+| Historical mean | Frozen development baseline by population and landmark |
+| Ridge regression | Linear regularized direct prediction |
+| Histogram gradient boosting | Nonlinear direct prediction |
+| Two-part model | Payment occurrence × positive amount |
+| Structured renewal | Schedule × price proxy with survival weights (day-150 support) |
+| Survival-conditioned models | Scenario-specific payment regressions marginalized with survival probabilities |
+| Hybrid predictors | Survival-conditioned predictions on the risk set; direct predictions elsewhere |
 
-| Metric | Day 30 | Day 60 |
-|---|---:|---:|
-| Validation customers | 62,973 | 55,224 |
-| Kaplan–Meier Mean Daily Brier | 0.156 | 0.102 |
-| Temporal model Mean Daily Brier | 0.138 | 0.100 |
-| Full model Mean Daily Brier | 0.128 | 0.092 |
-| Relative Brier improvement over KM | 18.1% | 10.0% |
-| ROC AUC at day 150 | 0.781 | 0.793 |
-| Churn captured in highest-risk 20% | 44.5% | 50.7% |
+Survival models include a train-fitted Kaplan–Meier reference and nested discrete-time logistic hazards (timing-only versus fuller history). Methods: [Customer Value Modeling](docs/methodology/customer_value_modeling.md), [Discrete-Time Survival Modeling](docs/methodology/survival_modeling.md).
 
-Day 30 and day 60 scores are not directly comparable: the eligible populations and remaining horizons differ. Validation informed regularization selection; final held-out evaluation remains pending. No causal retention, revenue, or ROI claims are made.
+## Held-out monetary results (full mature population)
 
-## Selected visualizations
+RMSE and MSE skill for remaining payments through day 180. Skill is \(1 - \mathrm{MSE}/\mathrm{MSE}_{\mathrm{baseline}}\) using the frozen historical mean for this population (not the held-out mean).
 
-![First-churn Kaplan–Meier survival from acquisition through day 150 for training, validation, and pooled development cohorts, with stepped declines near billing cycles.](docs/figures/acquisition_anchored_km_h150.png)
+| Model | Day 30 RMSE | Day 30 skill | Day 60 RMSE | Day 60 skill |
+|---|---:|---:|---:|---:|
+| Historical mean | 297.6 | 0.000 | 254.7 | 0.000 |
+| Ridge | 279.4 | 0.119 | 199.8 | 0.385 |
+| Direct gradient boosting | 265.7 | 0.203 | 200.3 | 0.381 |
+| Two-part | 262.9 | 0.219 | 197.8 | 0.397 |
+| Hybrid (binary survival scenarios) | 260.4 | 0.234 | 197.9 | 0.396 |
+| Hybrid (multi-interval scenarios) | 259.7 | 0.238 | 197.9 | 0.396 |
 
-*First-episode churn survival from acquisition. Steps near 30-day multiples show billing-aligned concentration; pooled survival at day 150 is about 0.71.*
+Nine primary paired RMSE contrasts use 10,000 customer bootstraps with Bonferroni-adjusted intervals. Eight adjusted intervals exclude zero; the day-60 multi-interval versus binary survival-conditioned contrast on the risk set is inconclusive. Details: [Early Customer Value Prediction](docs/research/customer_value_results.md).
 
-![Cumulative gains at the 30-day landmark: share of day-150 churn events captured versus population fraction targeted by predicted risk.](docs/figures/risk_capture_h150_l30.png)
+## Limitations and practical implications
 
-*At day 30, targeting the highest-risk fifth of eligible validation customers captures about 45% of first-churn events through day 150 (ranking only—not treatment uplift).*
-
-## Numerical reliability
-
-An earlier sparse logistic fit had not fully converged to the intended regularized objective. After independent correction, about **78.7%** of day-30 Full-model validation customers saw more than a one percentage-point change in estimated day-150 survival. Convergence therefore matters for probability estimates, not only for optimization diagnostics. Local calibration problems remain after the fix. Details: [Numerical Optimization and Convergence Diagnostics](docs/appendices/numerical_optimization.md).
+- **Calibration.** Survival ranking is useful, but absolute day-150 probabilities overstate churn on held-out data and should not be plugged naively into economic formulas.
+- **Failure modes.** A small share of customers with later commercial transitions concentrates squared error and aggregate underprediction; those transitions are not known at the landmark.
+- **Objectives differ.** The preferred architecture depends on whether the goal is individual RMSE, ranking, aggregate forecasting, or calibrated probabilities—there is no universal winner.
+- **Scope.** One held-out acquisition window; customer bootstrap uncertainty is not uncertainty across future calendars or refits; listening behavior is out of scope.
 
 ## Documentation
 
@@ -76,15 +80,17 @@ An earlier sparse logistic fit had not fully converged to the intended regulariz
 |---|---|
 | [Data Sources and Analytical Population](docs/methodology/data_and_population.md) | Dataset, payments, analytical population |
 | [Subscription Lifecycle Reconstruction](docs/methodology/subscription_lifecycle.md) | Entitlement, episodes, churn, grace |
-| [Temporal Evaluation Protocol](docs/methodology/evaluation_protocol.md) | Partitions, landmarks, metrics, leakage rules |
-| [Discrete-Time Survival Modeling](docs/methodology/survival_modeling.md) | Hazards, likelihood, preprocessing, optimization |
+| [Temporal Evaluation Protocol](docs/methodology/evaluation_protocol.md) | Partitions, landmarks, freeze, bootstrap, primary contrasts |
+| [Discrete-Time Survival Modeling](docs/methodology/survival_modeling.md) | Hazards, likelihood, preprocessing |
+| [Customer Value Modeling](docs/methodology/customer_value_modeling.md) | Monetary targets, architectures, error propagation |
 
 ### Research
 
 | Document | Contents |
 |---|---|
-| [Customer Retention, Renewal Timing and Reactivation](docs/research/retention_analysis.md) | Cohorts, retention, reactivation, payments |
-| [Predicting Subscription Churn with Discrete-Time Survival Models](docs/research/survival_results.md) | Validation performance, calibration, uncertainty |
+| [Customer Retention, Renewal Timing and Reactivation](docs/research/retention_analysis.md) | Descriptive cohorts and payments |
+| [Predicting Subscription Churn with Discrete-Time Survival Models](docs/research/survival_results.md) | Survival validation and held-out evaluation |
+| [Early Customer Value Prediction](docs/research/customer_value_results.md) | Held-out monetary results and diagnostics |
 
 ### Appendices and reproducibility
 
@@ -102,15 +108,9 @@ uv sync --extra dev
 uv run python scripts/run_m1a.py
 uv run python scripts/run_m1b.py
 uv run python scripts/run_m1c.py
-uv run python scripts/run_m3a.py
-uv run python scripts/run_m3_corrected.py
 ```
 
-The corrected survival pipeline does not require historical SAGA artifacts. Licensed data must be obtained independently; customer-level outputs stay local. Full external clean-clone reproduction has not yet been independently verified. See [Reproducing the Analysis](docs/reproducibility.md).
-
-## Scope and limitations
-
-Transaction and membership data only; finite observation window; calendar-day resolution; chronological composition shift between training and validation; remaining local miscalibration; first-episode survival ≠ total customer value under reactivation. Monetary modeling and held-out evaluation are still pending.
+Later stages cover survival modeling, monetary fitting, held-out inference, and evaluation. Licensed KKBox Competition Data must be obtained independently and are not redistributed. Customer-level predictions remain local. See [Reproducing the Analysis](docs/reproducibility.md).
 
 ## Dataset attribution
 

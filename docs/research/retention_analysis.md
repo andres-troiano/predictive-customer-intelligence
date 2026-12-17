@@ -1,6 +1,6 @@
 # Customer Retention, Renewal Timing and Reactivation
 
-How long do newly acquired KKBox subscribers remain in their first subscription episode, when does first effective churn concentrate, and how much recorded payment activity continues after that event? This chapter summarizes descriptive evidence from the development acquisition cohorts. It motivates the landmark-conditional survival models in [Predicting Subscription Churn with Discrete-Time Survival Models](survival_results.md) and the planned restricted-horizon monetary analysis. Population, lifecycle, and evaluation definitions are fixed in the [methodology chapters](../methodology/data_and_population.md).
+How long do newly acquired KKBox subscribers remain in their first subscription episode, when does first effective churn concentrate, and how much recorded payment activity continues after that event? This chapter summarizes descriptive evidence from the development acquisition cohorts. It motivates the landmark-conditional survival models in [Predicting Subscription Churn with Discrete-Time Survival Models](survival_results.md) and the restricted-horizon monetary analysis in [Early Customer Value Prediction](customer_value_results.md). Population, lifecycle, and evaluation definitions are fixed in the [methodology chapters](../methodology/data_and_population.md).
 
 **Main findings.** Among development acquisitions, about 71% remain free of confirmed first effective churn through acquisition age 150. Churn risk concentrates near 30-day billing boundaries. Roughly one-third of customers with H150-confirmed first churn reactivate within H180. A non-trivial share of remaining recorded payments arrives after first effective churn. Training and validation cohorts differ sharply in initial plan mix and first-payment amounts—composition differences that matter for later model comparison.
 
@@ -121,4 +121,4 @@ A minimal historical-mean baseline for remaining recorded payments (fit on train
 - Active entitlement by age and landmark state use aligned but different reconstruction grains.
 - Results are development-only; held-out generalization is not claimed.
 
-These empirical constraints are carried into the survival results chapter and into the planned monetary-modeling design.
+These empirical constraints are carried into the survival and customer-value results chapters.
