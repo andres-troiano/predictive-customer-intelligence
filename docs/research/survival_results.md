@@ -59,6 +59,8 @@ H150 capture among highest predicted cumulative-churn risk (fractional tie handl
 
 Random targeting has capture equal to the budget fraction. These figures measure **predictive concentration**, not causal treatment effects.
 
+![Held-out H150 ranking (capture at supported budgets) and calibration (predicted versus observed churn) for the Full survival model.](../figures/survival_ranking_calibration_heldout.png)
+
 ### 2.3 Calibration limits and entitlement bands
 
 Discrimination and calibration answer different questions. Full ranks well while assigning poorly scaled absolute probabilities on held-out data.
@@ -146,4 +148,4 @@ Strong ranking and improved Brier scores do **not** automatically justify pluggi
 - Validation informed hyperparameter selection; validation and held-out use differently fitted models (development fits versus pooled final refit).
 - Additive log-odds, time-constant customer effects, and limited representation of future billing dynamics constrain the specification.
 - No probability recalibration was applied.
-- Public figures above remain **validation** graphics; held-out curve and reliability figures are planned for a later figure-generation pass.
+- Daily Brier, survival-curve, risk-capture, and reliability graphics in §3 remain **validation** selection-cohort figures. The held-out ranking and calibration juxtaposition above uses frozen aggregates only.

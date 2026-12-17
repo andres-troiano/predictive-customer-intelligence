@@ -1,243 +1,172 @@
 # Customer Value Modeling: Remaining Recorded Payments
 
-Subscription retention and customer economics are related but not interchangeable. A customer who survives the first acquisition episode may still generate little additional recorded payment activity; conversely, customers outside the first-episode survival risk set—because they have already churned, reactivated, or hold ambiguous landmark entitlement—may nevertheless contribute non-zero remaining payments through the monetary evaluation horizon. This chapter specifies how **Predictive Customer Intelligence** predicts remaining recorded eligible payments after early landmarks, how that objective connects to discrete-time survival models, and which model families implement direct, two-part, structured-renewal, and survival-marginalized approaches. Estimands, populations, and information rules are fixed in the [temporal evaluation protocol](evaluation_protocol.md); payment and population definitions appear in [data and analytical population](data_and_population.md); lifecycle semantics appear in [subscription lifecycle reconstruction](subscription_lifecycle.md). Survival estimation is described in [discrete-time survival modeling](survival_modeling.md). Quantitative comparisons appear in [Early Customer Value Prediction](../research/customer_value_results.md) and are contextualized against [survival modeling results](../research/survival_results.md).
+Consider a prepaid monthly plan. At day 30 after acquisition, the customer still has unused entitlement and may renew, switch plans, or stop paying. At day 60 the remaining payment window through day 180 is shorter, but an extra month of history is observed. Separately, a customer who already left the first subscription episode can reactivate and generate further recorded payments—so first-episode survival alone does not determine restricted-horizon monetization.
 
-## 1. Motivation and prediction target
+This chapter specifies how remaining recorded eligible payments are predicted after early landmarks, how those forecasts connect to discrete-time survival models, and which model families implement direct, two-part, structured-renewal, and survival-marginalized approaches.
 
-### 1.1 Survival and money after early tenure
+Related reading: [evaluation protocol](evaluation_protocol.md), [data and population](data_and_population.md), [subscription lifecycle](subscription_lifecycle.md), [survival modeling](survival_modeling.md), [customer value results](../research/customer_value_results.md), [survival results](../research/survival_results.md).
 
-First-episode **discrete-time survival** models estimate the distribution of residual time until **effective** churn of the acquisition episode, conditional on inclusive-active entitlement at landmark age $L \in \{30, 60\}$ days after acquisition. That estimand answers a tenure question: among customers still observably in the original episode, how long until the episode ends?
+## Motivation and prediction target
 
-**Customer value modeling** answers a complementary monetization question: among mature customers in the registration-aligned paid-acquisition population, what sum of **recorded eligible payments** will still be observed from the landmark date through acquisition age 180? Descriptive evidence ([retention analysis](../research/retention_analysis.md)) shows material reactivation and post-churn payment activity. A strong predictor of first churn by day 150 therefore cannot, by itself, recover total remaining payment mass through day 180. Conversely, customers who are **active without further payments** during the horizon contribute zero to the monetary target while still appearing “healthy” on entitlement-based status. Customers **outside** the survival risk set remain in the monetary population and may still pay.
+First-episode discrete-time survival estimates residual time until **effective** churn of the acquisition episode among customers still observably entitled at landmark age \(L \in \{30,60\}\). Customer-value modeling asks a different question: among **mature** customers, what sum of recorded eligible payments arrives **after** the landmark through acquisition age 180?
 
-The project therefore treats survival and monetary modeling as **aligned in landmarks and information availability** but **distinct in eligibility filters and targets**, as formalized in the evaluation protocol.
+A customer may remain entitled without further payments (zero remaining target). A customer outside the first-episode risk set—already churned, reactivated, or with unresolved entitlement—may still pay. Descriptive retention evidence documents post-churn payments and reactivation ([retention analysis](../research/retention_analysis.md)).
 
-### 1.2 Notation and restricted-horizon value
+### Notation
 
-Let $A$ denote acquisition date (first recorded eligible payment). Landmark age $L$ defines the landmark calendar date
+Let \(A\) be acquisition date (first recorded eligible payment) and \(T = A + L\) the landmark date (inclusive calendar arithmetic). Let \(P(t)\) be cumulative recorded eligible payments from \(A\) through date \(t\) inclusive. The primary label is remaining payments on the half-open payment window **\((T,\,A+180]\)**:
 
-$$
-T = A + L
-$$
+\[
+Y_L = P(A+180) - P(T).
+\]
 
-(inclusive calendar arithmetic; see [subscription lifecycle](subscription_lifecycle.md)). For customer $i$, let $P_i(t)$ be cumulative recorded eligible payments from $A_i$ through calendar date $t$ (inclusive). The **observed** payments at the landmark are $P_i(T)$. The **primary monetary label** is remaining payments through acquisition age 180:
+Incomplete follow-up before \(A+180\) yields a **null** label, never a coerced zero. Restricted-horizon value is \(V = P(T) + Y_L\). Models predict \(\widehat{\mathbb{E}}[Y_L \mid X_T]\); totals use \(P(T) + \widehat Y\) when needed.
 
-$$
-Y_{i,L} = P_i(A_i + 180) - P_i(T).
-$$
+The auxiliary early target on **\((T,\,A+150]\)** is denoted \(Y^{\mathrm{early}}\) and is used only with structured H150 models.
 
-This is the sum over payments with transaction dates strictly after $T$ and on or before $A + 180$. For mature records,
+Residual effective churn time \(U\) is measured in residual days from \(T\) on the H150 grid \(0,\ldots,D\) with \(D = 150 - L\). **Effective** event day differs from **confirmation** after the 30-day grace period ([lifecycle](subscription_lifecycle.md)).
 
-$$
-P_i(T) + Y_{i,L} = P_i(A_i + 180),
-$$
+## Populations
 
-the total restricted-horizon payment sum. Incomplete follow-up before $A + 180$ yields a **null** label, never a coerced zero.
+All monetary evaluation requires maturity and a usable \(Y_L\) within the relevant partition (development or held-out). Population membership is defined **within each partition**.
 
-A natural **decomposed** forecast at $T$ separates what is already known from what must be predicted:
-
-$$
-\widehat{V}_{i,L} = P_i(T) + \widehat{\mathbb{E}}\bigl[Y_{i,L} \mid X_{i,T}\bigr],
-$$
-
-where $X_{i,T}$ denotes features constructed only from information available on or before $T$. Model outputs in this project predict $\widehat{\mathbb{E}}[Y_{i,L} \mid X_{i,T}]$ (remaining payments), not $\widehat{V}$ directly; totals are formed in evaluation when comparing to $P(A+180)$.
-
-### 1.3 Interpretation limits
-
-The target $Y_{i,L}$ is a **restricted-horizon** sum of competition-record payments. It proxies observed monetization in the source files; it is **not** accounting revenue, cash, contribution margin, or unconstrained lifetime value ([data and population](data_and_population.md)). Claims about profitability or causal uplift from better predictions are out of scope.
-
-## 2. Analytical populations
-
-Monetary models are compared on prespecified **nested** populations at each landmark. All require **monetary maturity** ($A + 180$ ascertainable under the relevant observation end and fit/selection cutoffs) and a non-null remaining-payment label.
-
-| ID | Definition |
+| Symbol | Definition |
 |---|---|
-| **F** | **Full mature monetary population**: all development customers with mature $Y_{i,L}$ at landmark $L$. Churned and reactivated customers are retained. |
-| **R** | **Risk-set monetary population**: $F \cap \{\text{inclusive-active first-acquisition-episode risk set at } T\}$. Same eligibility as primary survival scoring ([evaluation protocol](evaluation_protocol.md)). |
-| **S** | **Structured comparator population**: $R \cap \{\text{reliably observable 30-day plan at } T\}$ with no same-day plan ambiguity. |
+| \(\mathrm{F}\) | Full mature monetary population in the partition |
+| \(\mathrm{R}\) | \(\mathrm{F}\) ∩ inclusive-active first-episode survival risk set at \(T\) |
+| \(\mathrm{S}\) | \(\mathrm{R}\) ∩ unambiguous observable 30-day plan at \(T\) |
 
-Nesting **$S \subseteq R \subseteq F$** is intentional. Population $F$ supports **full-population** forecasts and hybrid routing. Population $R$ aligns monetary models that consume survival probabilities with the customers for whom those probabilities are defined. Population $S$ supports **structured** renewal approximations that freeze a 30-day billing rhythm observed at the landmark.
+Nesting \(\mathrm{S} \subseteq \mathrm{R} \subseteq \mathrm{F}\). Administrative eligibility for inference (risk-set and plan flags at \(T\)) is distinct from label reconciliation at scoring (maturity and non-null \(Y_L\)).
 
-**Comparison implications.** Metrics on $R$ or $S$ are **conditional** estimands; a model scored only on $R$ must not be read as a marginal forecast over all payers. When contrasting models, they are scored on the **same** customers within each population cell. Improvements that come from comparing different subsets are composition effects, not evidence of superior prediction. Nested sums of squared-error improvements decompose additively across $S$ and $F \setminus S$ only when contrasts are defined consistently on $F$.
+Observable \(\mathrm{R}\)/\(\mathrm{S}\) eligibility and remaining entitlement \(r\) are **prediction-time** information. Subsequent plan or price changes after \(T\) are **not**.
 
-## 3. Historical means and direct regression
+## Historical means and direct regression
 
-### 3.1 Historical-mean baselines
+### Historical means
 
-The simplest references are partition-specific training means of $Y_{i,L}$, applied as constants at scoring time:
+Development baselines use training-partition means of \(Y_L\). Final held-out scoring uses **observation-weighted** means refit on initial train ∪ validation (pooled historical means for \(\mathrm{B0}\), \(\mathrm{B0}\text{-}\mathrm{R}\), \(\mathrm{B0}\text{-}\mathrm{S}\), and \(\mathrm{B0}\text{-}150\)). Skill uses these frozen baselines, never the held-out mean.
 
-- **B0**: mean on **F** (full mature monetary baseline).
-- **B0-R**: mean on **R**.
-- **B0-S**: mean on **S**.
-- **B0-150**: mean on **S** of an auxiliary **H150 early** target (remaining recorded payments from $T$ through $A+150$ only). Used alongside structured H150 models; not interchangeable with H180 remaining payments.
+### Ridge (D1)
 
-Means are fit on **initial training** only and scored on **validation** under the protocol’s development partitions.
+L2-penalized linear regression on \(\mathrm{F}\). Development selects a dimensionless multiplier \(\lambda\); final refit uses \(\alpha_{\mathrm{refit}} = n_{\mathrm{refit}}\cdot\lambda\) with \(\lambda\) frozen.
 
-### 3.2 Ridge direct regressor (D1)
+### Histogram gradient boosting (D2)
 
-**Ridge remaining-payments regression** maps the shared point-in-time feature vector to $Y_{i,L}$ on **F** by squared error with L2 penalty. Hyperparameters are chosen by a fixed grid on validation **RMSE** among projected nonnegative predictions, with ties broken toward stronger regularization.
+Direct regression on \(\mathrm{F}\) with a **16-point** grid over `max_iter` ∈ {100,300}, `max_leaf_nodes` ∈ {7,31}, `min_samples_leaf` ∈ {50,200}, and `l2_regularization` ∈ {0,10}. Selection uses projected validation RMSE. The grid uses **`max_leaf_nodes`**, not `max_depth`. Squared-error boosting is a flexible nonlinear regressor; it does **not** explicitly model a heavy-tailed distribution.
 
-**Freeze rule.** Development selects a dimensionless penalty multiplier $\lambda$ per landmark. On **final refit** over initial training $\cup$ validation, the fitted ridge penalty is
+**D2-R** retrains the same architecture on \(\mathrm{R}\) only. **D2-on-\(\mathrm{R}\)** means the \(\mathrm{F}\)-trained D2 predictions **restricted** to \(\mathrm{R}\) (not a separate fit). These two must not be confused.
 
-$$
-\alpha_{\mathrm{refit}} = n_{\mathrm{refit}} \cdot \lambda,
-$$
+**D2-150** predicts \(Y^{\mathrm{early}}\) on \(\mathrm{S}\).
 
-where $n_{\mathrm{refit}}$ is the refit sample size. The multiplier $\lambda$ is frozen; $\alpha$ from the training fold alone is not reused after refit.
+## Two-part model (D3)
 
-### 3.3 Gradient-boosted direct regressor (D2)
+Occurrence \(\widehat q = \widehat{\mathbb{P}}(Y_L>0\mid X_T)\) (gradient-boosted classifier) times a positive-amount regressor \(\widehat m\) fit on \(Y_L>0\). The product \(\widehat q\,\widehat m\) is used **without** thresholding \(\widehat q\). The amount regressor’s raw output is projected to nonnegative values before multiplication; the product is then nonnegative when \(\widehat q\ge 0\).
 
-**HistGradientBoosting remaining-payments regression** uses the same feature contract and population **F**, with a prespecified 16-point grid over tree depth, leaf size, iteration count, and L2 regularization. Selection again uses validation RMSE on **projected nonnegative** predictions. This family captures nonlinear interactions and heavy-tailed payment amounts without an explicit renewal mechanism.
+With \(I=\mathbf{1}\{Y>0\}\), the implemented signed-error identity is
 
-**D2-R** retrains the same architecture on **R** only. It provides a **direct** nonlinear comparator on the risk-set population against survival-marginalized models that also target $Y_{i,L}$ on $R$.
+\[
+\widehat q\,\widehat m - Y = (\widehat q - I)\,\widehat m + I\,(\widehat m - Y).
+\]
 
-**D2-150** is the same boosting family on **S**, predicting the **H150 early** remainder $Y^{\mathrm{early}}_{i,L}$ (payments from $T$ through $A+150$). It isolates whether nonlinear direct regression beats structured renewal logic on a shorter, schedule-aligned horizon without extrapolating survival beyond validated H150 grids.
+Occurrence and amount components therefore add in signed error; they do not simply “multiply as independent error factors.”
 
-## 4. Two-part modeling (D3)
+## Structured renewal (S1, H150)
 
-Remaining payments are **zero-inflated**: many customers have $Y_{i,L} = 0$ despite nonzero observed payments before $T$. **Two-part remaining-payments model** separates:
+On \(\mathrm{S}\), a frozen 30-day schedule from remaining entitlement \(r\) defines renewal **opportunities** at residual days \(d_k = r + 30k\) for integers \(k\ge 0\) with \(0\le d_k\le D\). Day index 0 is included when \(r=0\): a scheduled opportunity can fall on the landmark residual day even though the **payment** target \(Y^{\mathrm{early}}\) excludes transactions dated \(T\). Opportunities and payment transactions are different objects.
 
-1. **Occurrence**: $\mathbb{P}(Y_{i,L} > 0 \mid X_{i,T})$ via gradient-boosted logistic classification on **F**.
-2. **Positive amount**: $\mathbb{E}[Y_{i,L} \mid Y_{i,L} > 0, X_{i,T}]$ via gradient-boosted regression on training rows with $Y > 0$, using the same gradient-boosting grid as D2.
+Price proxy \(p\) is the last eligible payment amount on or before \(T\). Survival-weighted opportunity count \(\widehat N = \sum_k \widehat S(d_k)\) yields \(\widehat Y^{\mathrm{early}} = p\cdot\widehat N\). Sources: KM, Temporal, Full. No survival extrapolation beyond H150.
 
-The point forecast is the product $\widehat{q}_i \widehat{m}_i$ with **no hard thresholding** on $\widehat{q}_i$. The explicit zero mass allows the model to down-weight customers unlikely to pay again even when entitlements remain active. Classifier and regressor use separate fitted preprocessors; positive-class probability extraction respects the fitted class order.
+## Survival-marginalized regression (S2a, S2b)
 
-## 5. Structured monthly renewal approximation (S1, H150)
+Each landmark fits **one pooled** histogram gradient-boosting regressor with a **scenario feature**, producing **scenario-specific predictions** (not causal counterfactuals).
 
-For customers in **S**, a **mechanistic H150 renewal model** approximates early remaining payments under a frozen billing schedule:
+### S2a (binary terminal scenarios)
 
-1. **Remaining entitlement** $r$ at $T$: calendar days until observable acquisition-episode expiration (zero if expiration falls on $T$).
-2. **Renewal opportunities** on the discrete residual survival grid through H150: days $d_k = r + 30k$ with $0 \le d_k \le D$, where $D = 150 - L$ is the maximum residual day index shared with survival modeling.
-3. **Price proxy** $p$: last recorded eligible payment amount at or before $T$ (day-zero observable).
-4. **Survival-weighted opportunity count** $\widehat{N} = \sum_k \widehat{S}(d_k)$, where $\widehat{S}$ is a survival curve through residual day $D$.
+Let \(Z=\mathbf{1}\{U>D\}\) (survives H150 without confirmed first effective churn). Training includes observed \(Z\) as a categorical feature. At inference, predictions \(\widehat m_0(X)\) and \(\widehat m_1(X)\) are formed by setting the scenario feature to 0 and 1. With \(\widehat s=\widehat{\mathbb{P}}(U>D\mid X)\) from a survival source,
 
-The H150 early forecast is
+\[
+\widehat Y = (1-\widehat s)\,\widehat m_0 + \widehat s\,\widehat m_1.
+\]
 
-$$
-\widehat{Y}^{\mathrm{early}}_{i,L} = p_i \cdot \widehat{N}_i.
-$$
+**Projection.** Scenario amount predictions are projected with \(\max(0,\cdot)\) **before** marginalization. The mixture of nonnegative amounts is nonnegative; recorded monetary metrics for S2 use these constructed predictions. Reconstruction of frozen S2 predictions from stored scenario amounts and weights matches evaluation frames within tight numerical tolerance.
 
-Variants differ only in the survival source fed into $\widehat{S}$:
+### S2b (interval scenarios)
 
-- **S1-KM**: landmark-conditional training Kaplan–Meier curve shared across customers.
-- **S1-Temporal**: discrete-time logistic hazards using timing features only.
-- **S1-Full**: discrete-time logistic hazards using the full feature set ([survival modeling](survival_modeling.md)).
+Inclusive residual-day intervals and a terminal survivor category (\(K=5\) at L30, \(K=4\) at L60):
 
-**H150-only scope.** S1 targets payments through $A+150$, not H180. Survival inputs are never extrapolated beyond the validated H150 residual grid ($d \le D$). Structured H150 results inform mechanism and calibration of renewal logic; H180 comparisons use direct and marginalized families unless explicitly restricted to the early component.
+| Landmark | \(k=1\) | \(k=2\) | \(k=3\) | \(k=4\) | \(k=5\) |
+|---|---|---|---|---|---|
+| L30 | \(U\in[0,30]\) | \([31,60]\) | \([61,90]\) | \([91,120]\) | event-free through \(D=120\) (or \(U>120\)) |
+| L60 | \(U\in[0,30]\) | \([31,60]\) | \([61,90]\) | event-free through \(D=90\) (or \(U>90\)) | — |
 
-Oracle diagnostics decompose S1 error into survival mis-weighting of renewal counts, schedule mismatch, and amount mismatch; magnitudes are reported in the results chapter, not here.
+Weights from \(\widehat S\): \(\widehat\pi_1=1-\widehat S(30)\), interior differences \(\widehat S(d_{k-1})-\widehat S(d_k)\), terminal weight \(\widehat S(D)\). Forecast \(\widehat Y=\sum_k \widehat\pi_k\,\widehat m_k\) with each \(\widehat m_k\) projected before mixing. Realized scenarios are never used at inference.
 
-## 6. Survival-marginalized regression (S2a, S2b)
+H150 scenario weights support H180 remaining-payment prediction without extrapolating survival beyond \(D\).
 
-Structured S1 couples monetization to a single renewal count. **Survival-marginalized remaining-payments models** instead learn **conditional** remaining-payment means given discrete **survival scenarios**, then integrate those means with predicted survival probabilities—an application of the law of total expectation.
+## Hybrid full-population routing
 
-### 6.1 Terminal survival scenario (S2a)
+**Hybrid-S2a / Hybrid-S2b:** on \(\mathrm{R}\) use S2 (Full weights); on \(\mathrm{F}\setminus\mathrm{R}\) use \(\mathrm{F}\)-trained D2.
 
-Let $Z_i = \mathbf{1}\{U_i > D\}$ be the terminal event on the H150 residual grid: the customer survives without confirmed first effective churn through acquisition age 150. For each customer in **R**, gradient-boosted regression is fit on training rows with an **observed** scenario label $Z \in \{0,1\}$ derived from finalized survival labels under complete H150 development follow-up. The scenario indicator is a **categorical feature** at training time.
+Define \(\Delta\) as Hybrid − D2 on \(\mathrm{F}\), and S2 − **D2-on-\(\mathrm{R}\)** on \(\mathrm{R}\) (same \(\mathrm{F}\)-trained D2 restricted to \(\mathrm{R}\)). Predictions coincide outside \(\mathrm{R}\), so with SSE denoting a sum of squared errors,
 
-At **inference**, the model never conditions on realized future churn. Two counterfactual predictions are produced by forcing $Z=0$ and $Z=1$ through the feature pipeline:
+\[
+\Delta\mathrm{SSE}_{\mathrm{F}} = \Delta\mathrm{SSE}_{\mathrm{R}},
+\qquad
+\Delta\mathrm{MSE}_{\mathrm{F}} = \frac{n_{\mathrm{R}}}{n_{\mathrm{F}}}\,\Delta\mathrm{MSE}_{\mathrm{R}}.
+\]
 
-$$
-\widehat{m}_0(X) = \widehat{\mathbb{E}}[Y \mid X, Z=0], \qquad
-\widehat{m}_1(X) = \widehat{\mathbb{E}}[Y \mid X, Z=1].
-$$
+There is **no** analogous simple multiplier for \(\Delta\mathrm{RMSE}\). Improvement as comparator SSE minus candidate SSE is positive when the candidate wins; sign conventions must stay consistent. On held-out L60, Hybrid-S2a versus D2 yields an SSE improvement of about \(7.84\times 10^{7}\) NTD² on \(\mathrm{F}\) and the same value on \(\mathrm{R}\) under this identity.
 
-Let $\widehat{s}_D = \widehat{\mathbb{P}}(U > D \mid X)$ from a survival model (primary: **Full** discrete-time logistic survival). The marginalized H180 forecast is
+## Survival-to-monetary error decomposition
 
-$$
-\widehat{Y}_i = (1 - \widehat{s}_{D,i}) \, \widehat{m}_0(X_i) + \widehat{s}_{D,i} \, \widehat{m}_1(X_i).
-$$
+For customer \(i\) and survival source \(j\), let \(\mathbf{z}_i\) be the one-hot **realized** scenario used only retrospectively, \(\widehat{\mathbf{m}}_i\) the vector of **fitted** scenario amounts (after nonnegative projection), and \(\widehat{\boldsymbol\pi}_{ij}\) the scenario weights from source \(j\). With the same fitted amounts across sources,
 
-Weights $(1-\widehat{s}_D, \widehat{s}_D)$ coincide with terminal survival probabilities on the primary grid.
+\begin{align}
+\widehat y_{ij} &= \widehat{\boldsymbol\pi}_{ij}^\top \widehat{\mathbf{m}}_i, \\
+e_{\mathrm{prob},ij} &= (\widehat{\boldsymbol\pi}_{ij}-\mathbf{z}_i)^\top \widehat{\mathbf{m}}_i, \\
+e_{\mathrm{mon},i} &= \mathbf{z}_i^\top \widehat{\mathbf{m}}_i - y_i, \\
+\widehat y_{ij}-y_i &= e_{\mathrm{prob},ij}+e_{\mathrm{mon},i}.
+\end{align}
 
-### 6.2 Multi-interval churn-time scenarios (S2b)
+For binary S2a with \(\widehat s\) and \(\widehat g=\widehat m_1-\widehat m_0\),
 
-**S2b** refines the terminal split into **interval churn-time scenarios** $k = 1,\ldots,K$ on the residual day line ($K=5$ at L30, $K=4$ at L60). Training uses observed interval labels from residual churn time $U$. One boosted regressor learns $Y$ with scenario $k$ encoded as a categorical feature.
+\[
+e_{\mathrm{prob}}=(\widehat s-Z)\,\widehat g.
+\]
 
-Inference assigns interval weights $\widehat{\pi}_{ik} = \widehat{\mathbb{P}}(U \text{ falls in interval } k \mid X_i)$ from the same survival curve $\widehat{S}$:
+This is a **realized, monetarily weighted probability residual**, not an error against an unknown true probability or true conditional mean. Archived reconstruction residuals for held-out S2 frames are consistent with this raw (pre–any further scoring) identity at machine precision.
 
-$$
-\widehat{\pi}_{i1} = 1 - \widehat{S}(d_1), \quad
-\widehat{\pi}_{ik} = \widehat{S}(d_{k-1}) - \widehat{S}(d_k), \quad
-\widehat{\pi}_{iK} = \widehat{S}(d_{K-1}),
-$$
+Empirical MSE on a fixed sample:
 
-for prespecified boundary days aligned with the S2b partition (0–30, 31–60, … through $D$). The forecast is $\widehat{Y}_i = \sum_k \widehat{\pi}_{ik} \, \widehat{m}_k(X_i)$ with each $\widehat{m}_k$ obtained by fixing scenario $k$ at inference.
+\[
+\mathrm{MSE}_j
+=
+\overline{e_{\mathrm{prob},j}^2}
++
+\overline{e_{\mathrm{mon}}^2}
++
+2\,\overline{e_{\mathrm{prob},j}\,e_{\mathrm{mon}}}.
+\]
 
-### 6.3 H150 scenarios supporting H180 money
+Full-minus-Temporal (same fitted amounts) decomposes as
 
-Survival curves are estimated only through H150 ($d \le D$). S2 weights therefore describe uncertainty about **first-episode churn timing inside the validated window**, not extrapolated tail risk between days 150 and 180. Remaining payments through H180 can still be large when churn is late in the window or when plan changes and reactivation occur; the marginalized regressors learn those patterns in $\widehat{m}_k$ from realized $Y$ without extending $\widehat{S}$ beyond $D$.
+\[
+\Delta\mathrm{MSE}
+=
+\overline{e_{\mathrm{prob},\mathrm{Full}}^2-e_{\mathrm{prob},\mathrm{Temp}}^2}
++
+2\,\overline{e_{\mathrm{mon}}(e_{\mathrm{prob},\mathrm{Full}}-e_{\mathrm{prob},\mathrm{Temp}})}.
+\]
 
-**Never use realized scenarios at inference.** Observed $Z$ or $k$ are label construction devices on training data and diagnostic strata on validation labels. Scoring paths that inject realized future churn into features constitute leakage ([evaluation protocol](evaluation_protocol.md)).
+The second term can change sign across periods even when both individual cross terms are positive. Survival hazards are fit by penalized logistic likelihood; selection and reporting often use Brier scores—distinct from monetary MSE.
 
-Sensitivity analyses swap survival inputs for **Temporal** timing-only models or **KM** baselines while holding fixed the conditional regressors; these are secondary to **Full**-weighted operational models.
+**Population orthogonality** is separate. If the monetary term used the true conditional expectation given the realized scenario and the information that makes the probability-induced term measurable, then \(\mathbb{E}[e_{\mathrm{prob}} e_{\mathrm{mon}}]=0\) under the evaluation distribution. Fitted means and finite samples provide no such guarantee.
 
-## 7. Hybrid full-population forecaster
+## Modeling conventions
 
-Many customers in **F** are not in **R** at $T$ but still require a remaining-payment estimate for cohort planning. The **hybrid forecaster** routes by observable eligibility:
+- Point-in-time features only at \(T\).
+- Hyperparameters selected on development validation; frozen for pooled refit before held-out scoring.
+- **Raw** vs **scored** predictions: D1/D2 apply \(\max(0,\cdot)\) to the final remaining-payment output for scored metrics. S2/S1/Hybrid construct nonnegative forecasts by projecting scenario or schedule components as implemented above. For \(y\ge 0\), projecting a negative prediction to zero weakly decreases squared error on that observation.
+- Primary survival source for operational S2/Hybrid: Full; Temporal and KM are sensitivities.
 
-- On **$R$**: use marginalized **S2a** or **S2b** forecasts (Full survival weights).
-- On **$F \setminus R$**: use **D2** trained on **F** (same scored D2 predictions as the full direct model).
-
-Variants are denoted **Hybrid-S2a** and **Hybrid-S2b** according to the survival-marginalized branch.
-
-**Purpose.** The hybrid is the operational **full-population** predictor: one score per mature customer at $(\texttt{msno}, L)$ without dropping churned or reactivated members.
-
-**Routing identity (squared error).** Let $n_F$ and $n_R$ be population sizes. Writing $\mathrm{SSE}_P(\cdot)$ for sum of squared errors on population $P$,
-
-$$
-\mathrm{SSE}_F(\text{Hybrid}) - \mathrm{SSE}_F(\text{D2})
-= \frac{n_R}{n_F}\Bigl(\mathrm{SSE}_R(\text{S2}) - \mathrm{SSE}_R(\text{D2-on-}R)\Bigr),
-$$
-
-where **D2-on-$R$** denotes restricting D2’s **F**-trained predictions to $R$ for the contrast on the right-hand side. The identity holds for squared error, **not** for RMSE averaged across populations of different sizes. Interpreting hybrid gains requires checking both the risk-set contrast and the share $n_R/n_F$.
-
-## 8. Error propagation and objective mismatch
-
-Survival-marginalized forecasts combine **probability weights** $\widehat{\pi}$ (or $\widehat{s}_D$) with **conditional monetary surfaces** $\widehat{m}$. For a fixed survival scenario $z$ (or interval vector), write the oracle conditional mean $m^\ast(X,z) = \mathbb{E}[Y \mid X, z]$ and decompose the total error for source $j$:
-
-$$
-\widehat{Y}_j - Y = \underbrace{(\widehat{\pi}_j - z^\ast) \cdot g(X)}_{\text{probability-induced}} + \underbrace{m^\ast(X,z^\ast) - Y}_{\text{monetary scenario}},
-$$
-
-where $g(X) = m_1(X) - m_0(X)$ in S2a and the analogous contrast vector in S2b, and $z^\ast$ denotes the realized scenario indicator(s) on evaluation labels.
-
-Squaring and averaging yields a **variance-like** decomposition on a fixed evaluation sample:
-
-$$
-\mathrm{MSE} = \mathbb{E}[e_{\mathrm{prob}}^2] + \mathbb{E}[e_{\mathrm{mon}}^2] + 2\,\mathbb{E}[e_{\mathrm{prob}}\, e_{\mathrm{mon}}],
-$$
-
-with $e_{\mathrm{prob}}$ and $e_{\mathrm{mon}}$ the two components above. Comparing two survival inputs (e.g., Full versus Temporal) on a fixed S2 regressor gives
-
-$$
-\mathrm{MSE}_F - \mathrm{MSE}_T
-= \mathbb{E}[(e_{\mathrm{prob}}^{(F)})^2 - (e_{\mathrm{prob}}^{(T)})^2]
-+ 2\,\mathbb{E}\bigl[e_{\mathrm{mon}}\,(e_{\mathrm{prob}}^{(F)} - e_{\mathrm{prob}}^{(T)})\bigr].
-$$
-
-**Why better survival need not improve monetary MSE.** Survival model selection optimizes **proper scoring rules on survival indicators** (Mean Daily Brier on $\widehat{S}(d)$), not remaining-payment RMSE. A curve can improve churn ranking while mis-estimating $\widehat{s}_D$ in regions where $|g(X)|$ is large, inflating $e_{\mathrm{prob}}$. Conversely, monetary MSE can improve when probability errors **compensate** monetary errors through a negative cross term—an empirical pattern on a finite sample, not evidence that errors are **population-orthogonal**.
-
-Under idealized conditions—true conditional expectations, shared information sets for weights and regressors, and evaluation on the same population measure—the cross term vanishes by the orthogonality of $L_2$ projection errors. Fitted models, feature-set differences between survival and monetary towers, distribution shift, and sampling noise all break that identity in practice. Empirical cross terms are diagnostic; they do not, by themselves, identify which tower caused a change.
-
-The two-part model D3 illustrates a related decoupling: occurrence and positive-amount errors multiply, so calibration improvements on $\mathbb{P}(Y>0)$ need not align with survival calibration at H150.
-
-## 9. Modeling conventions
-
-**Point-in-time features only.** Predictors use transactions and lifecycle fields with transaction or confirmation dates on or before $T$. Identifiers, undated demographics, retrospective quality flags, and future outcomes are excluded ([evaluation protocol](evaluation_protocol.md), [data and population](data_and_population.md)).
-
-**Selection on development data.** Hyperparameters for ridge, gradient boosting, two-part components, and scenario regressors are chosen on **validation** under chronological partitions. **Held-out** acquisitions are reserved for final evaluation; they do not enter selection or protocol changes.
-
-**Frozen hyperparameters after selection.** Winning grid indices, ridge $\lambda$, and survival regularization (for external survival inputs) are frozen for refit. Refit concatenates initial training and validation before held-out scoring.
-
-**Nonnegative projection.** Raw regression outputs may be negative because squared-error loss is indifferent to sign below zero. **Scored** monetary predictions apply a nonnegative projection before metrics and persistence. Projection affects evaluation means and is logged as a diagnostic.
-
-**Primary survival source.** Operational S2 and Hybrid models default to **Full** discrete-time logistic survival matrices aligned per $(\texttt{msno}, L)$. **Temporal** (timing-only) and **KM** inputs are prespecified sensitivities, not parallel primary estimators.
-
-**Temporal and KM sensitivities.** Secondary runs swap survival inputs while retaining frozen S2 regressors. Interpretation treats them as **stress tests** of probability-induced error, not as independent confirmation of Full survival superiority on monetary metrics.
-
-**Metrics.** Monetary development metrics include individual MAE/RMSE, signed mean error, cohort totals, and paired landmark comparisons on identical customer sets. Final metric reporting and bootstrap protocols accompany the results chapter ([customer value results](../research/customer_value_results.md)).
-
----
-
-**Summary.** Customer value models predict mature **remaining recorded eligible payments** through H180 after landmarks L30 and L60, using nested populations $S \subseteq R \subseteq F$. Direct ridge and gradient-boosted regressors, a two-part occurrence–amount model, a structured H150 renewal approximation, and survival-marginalized scenario regressors form a graded family from naive means to full survival integration; a hybrid routes risk-set customers through S2 and the complement through D2 for full-population scoring. Survival and monetary objectives share information rules but diverge in estimand and error geometry—so survival gains must be validated on monetary metrics rather than assumed.
+**Summary.** Nested populations \(\mathrm{S}\subseteq\mathrm{R}\subseteq\mathrm{F}\) support graded remaining-payment models through H180. Hybrid routing and survival-to-money decompositions have exact finite-sample identities under the fitted (projected) scenario amounts; survival probability scores need not improve monetary MSE.

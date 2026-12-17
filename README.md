@@ -2,8 +2,6 @@
 
 **Early customer value prediction, subscription survival and churn modeling with KKBox data**
 
-How early can we predict customer value?
-
 How much will a new subscriber pay over their first six months? Can we predict that from their first month of activity? How much accuracy do we gain by waiting another month?
 
 This project investigates those questions using subscription and payment histories from [KKBox](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge), a music streaming service. It reconstructs subscription lifecycles, models first-episode churn with discrete-time survival methods, and predicts remaining recorded eligible payments through day 180 from acquisition. It also examines whether explicitly modeling churn improves customer-value forecasts.
@@ -12,17 +10,21 @@ The final evaluation covers **80,799** customers acquired in a later time period
 
 ## Key findings
 
-Held-out results for remaining eligible payments through acquisition day 180 (New Taiwan dollars), scored with a nonnegative projection of model outputs:
+Held-out results for remaining eligible payments through acquisition day 180 (New Taiwan dollars, NTD):
 
-- Direct gradient boosting reduced MSE by about **20%** at day 30 and **38%** at day 60 relative to a frozen historical-mean baseline on the full mature population.
+- Direct gradient boosting reduced mean squared error (MSE) by about **20%** at day 30 and **38%** at day 60 relative to a frozen historical-mean baseline on the full mature population (RMSE reductions about **31.8** and **54.4** NTD, or **10.7%** and **21.4%** of baseline RMSE).
 - Waiting until day 60 reduced that direct model’s MSE by about **43%** on the same customers, reflecting both a shorter remaining payment window and additional observed history.
 - Survival-conditioned monetary prediction improved over a specialized direct model trained on the survival risk set, reversing the development-validation ordering for that primary comparison.
-- At day 60, **7.9%** of customers with a subsequent plan or price change (identified retrospectively over the payment window) accounted for **52.5%** of the direct model’s squared error. This is a retrospective diagnostic, not a prediction-time feature.
-- In the day-60 survival population, the highest-risk **20%** under the Full survival model captured about **63%** of first-episode churn through day 150, while absolute survival probabilities substantially overstated churn (about −7 percentage points at the terminal horizon).
+- At day 60, **7.9%** of customers subsequently changed plan or price within the remaining-payment window through day 180. They accounted for **52.5%** of the direct model’s squared error (and about **72%** of its net underprediction). This is a retrospective diagnostic, not a prediction-time feature.
+- In the day-60 survival risk set, predicted H150 churn averaged about **19%** versus about **12%** observed (survival gap about −7 percentage points). The highest-risk **20%** under the Full survival model captured **62.8%** of H150 first-episode churn.
 
 Recorded eligible payments are not accounting revenue or profit. First-episode churn is not lifetime value. No causal campaign effects are claimed.
 
+![Share of customers with a subsequent plan or price change, their share of direct-model squared error, and their contribution to net underprediction.](docs/figures/commercial_transition_shares.png)
+
 ## Prediction task and timeline
+
+![Landmark timeline: observed history, remaining payments through day 180, survival through day 150, and confirmation grace.](docs/figures/experimental_timeline.png)
 
 | Item | Definition |
 |---|---|
@@ -48,11 +50,13 @@ Models use only information available at the landmark. Development data support 
 | Survival-conditioned models | Scenario-specific payment regressions marginalized with survival probabilities |
 | Hybrid predictors | Survival-conditioned predictions on the risk set; direct predictions elsewhere |
 
-Survival models include a train-fitted Kaplan–Meier reference and nested discrete-time logistic hazards (timing-only versus fuller history). Methods: [Customer Value Modeling](docs/methodology/customer_value_modeling.md), [Discrete-Time Survival Modeling](docs/methodology/survival_modeling.md).
+Methods: [Customer Value Modeling](docs/methodology/customer_value_modeling.md), [Discrete-Time Survival Modeling](docs/methodology/survival_modeling.md).
 
-## Held-out monetary results (full mature population)
+## Held-out monetary results (full mature population \(F\))
 
-RMSE and MSE skill for remaining payments through day 180. Skill is \(1 - \mathrm{MSE}/\mathrm{MSE}_{\mathrm{baseline}}\) using the frozen historical mean for this population (not the held-out mean).
+![MSE skill on \(F\) versus the frozen historical mean.](docs/figures/heldout_mse_skill_F.png)
+
+RMSE (NTD) and MSE skill for remaining payments through day 180. Skill is \(1 - \mathrm{MSE}/\mathrm{MSE}_{\mathrm{baseline}}\) using the frozen historical mean for \(F\) (not the held-out mean).
 
 | Model | Day 30 RMSE | Day 30 skill | Day 60 RMSE | Day 60 skill |
 |---|---:|---:|---:|---:|
@@ -67,38 +71,26 @@ Nine primary paired RMSE contrasts use 10,000 customer bootstraps with Bonferron
 
 ## Limitations and practical implications
 
-- **Calibration.** Survival ranking is useful, but absolute day-150 probabilities overstate churn on held-out data and should not be plugged naively into economic formulas.
-- **Failure modes.** A small share of customers with later commercial transitions concentrates squared error and aggregate underprediction; those transitions are not known at the landmark.
-- **Objectives differ.** The preferred architecture depends on whether the goal is individual RMSE, ranking, aggregate forecasting, or calibrated probabilities—there is no universal winner.
-- **Scope.** One held-out acquisition window; customer bootstrap uncertainty is not uncertainty across future calendars or refits; listening behavior is out of scope.
+- Survival ranking is useful, but absolute day-150 probabilities overstate churn on held-out data.
+- A small retrospective share of customers with later commercial transitions concentrates squared error and aggregate underprediction.
+- Preferred architecture depends on RMSE, ranking, aggregate forecasting, or calibrated probabilities.
+- One held-out acquisition window; customer bootstrap uncertainty is not uncertainty across future calendars or refits.
 
 ## Documentation
 
-### Methodology
-
 | Document | Contents |
 |---|---|
-| [Data Sources and Analytical Population](docs/methodology/data_and_population.md) | Dataset, payments, analytical population |
-| [Subscription Lifecycle Reconstruction](docs/methodology/subscription_lifecycle.md) | Entitlement, episodes, churn, grace |
-| [Temporal Evaluation Protocol](docs/methodology/evaluation_protocol.md) | Partitions, landmarks, freeze, bootstrap, primary contrasts |
-| [Discrete-Time Survival Modeling](docs/methodology/survival_modeling.md) | Hazards, likelihood, preprocessing |
-| [Customer Value Modeling](docs/methodology/customer_value_modeling.md) | Monetary targets, architectures, error propagation |
-
-### Research
-
-| Document | Contents |
-|---|---|
-| [Customer Retention, Renewal Timing and Reactivation](docs/research/retention_analysis.md) | Descriptive cohorts and payments |
-| [Predicting Subscription Churn with Discrete-Time Survival Models](docs/research/survival_results.md) | Survival validation and held-out evaluation |
-| [Early Customer Value Prediction](docs/research/customer_value_results.md) | Held-out monetary results and diagnostics |
-
-### Appendices and reproducibility
-
-| Document | Contents |
-|---|---|
-| [Analytical Data Dictionary](docs/appendices/data_dictionary.md) | Entities, predictors, outcomes |
-| [Numerical Optimization and Convergence Diagnostics](docs/appendices/numerical_optimization.md) | Convergence case study |
-| [Reproducing the Analysis](docs/reproducibility.md) | Setup, data access, pipeline commands |
+| [Data and population](docs/methodology/data_and_population.md) | Dataset and analytical population |
+| [Subscription lifecycle](docs/methodology/subscription_lifecycle.md) | Entitlement, episodes, churn, grace |
+| [Evaluation protocol](docs/methodology/evaluation_protocol.md) | Partitions, freeze, bootstrap, primary contrasts |
+| [Survival modeling](docs/methodology/survival_modeling.md) | Discrete-time hazards |
+| [Customer value modeling](docs/methodology/customer_value_modeling.md) | Monetary targets and architectures |
+| [Retention analysis](docs/research/retention_analysis.md) | Descriptive cohorts |
+| [Survival results](docs/research/survival_results.md) | Validation and held-out survival |
+| [Customer value results](docs/research/customer_value_results.md) | Held-out monetary findings |
+| [Data dictionary](docs/appendices/data_dictionary.md) | Fields and entities |
+| [Numerical optimization](docs/appendices/numerical_optimization.md) | Convergence case study |
+| [Reproducibility](docs/reproducibility.md) | Setup and pipeline entry points |
 
 ## Getting started
 
@@ -110,8 +102,8 @@ uv run python scripts/run_m1b.py
 uv run python scripts/run_m1c.py
 ```
 
-Later stages cover survival modeling, monetary fitting, held-out inference, and evaluation. Licensed KKBox Competition Data must be obtained independently and are not redistributed. Customer-level predictions remain local. See [Reproducing the Analysis](docs/reproducibility.md).
+Stack: Python ≥3.11, `uv`, DuckDB/dbt, pandas, NumPy, SciPy, scikit-learn, matplotlib. Later stages cover survival modeling, monetary fitting, held-out inference, and evaluation. Public figures: `uv run python scripts/render_public_figures.py --stage all`. Licensed KKBox Competition Data must be obtained independently. Customer-level predictions remain local.
 
 ## Dataset attribution
 
-Source: [WSDM – KKBox's Churn Prediction Challenge](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge). Competition Data remain under Kaggle/competition rules and are not redistributed here. Independent research; not affiliated with or endorsed by KKBox or Kaggle. No software license is declared in this repository at present.
+Source: [WSDM – KKBox's Churn Prediction Challenge](https://www.kaggle.com/competitions/kkbox-churn-prediction-challenge). Competition Data remain under Kaggle/competition rules and are not redistributed here. Independent research; not affiliated with or endorsed by KKBox or Kaggle.
