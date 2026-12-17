@@ -61,8 +61,8 @@ def write_milestone_report(d1: D1Config, art: dict[str, Any]) -> Path:
     a("- At **L60**, R∖S is 11.7% of F but contributes **92.1%** of D3−D2 SSE improvement and **89.8%** of Hybrid-S2a−D2 SSE improvement.")
     a("- At **L30** the same segment is *not* the D3/Hybrid story: D3 gains concentrate in S (79.7%); Hybrid-S2a gains are entirely from S (share >1 with opposing R∖S).")
     a("- Subsequent commercial transitions (~8–10% of F) account for **~65% (L30) / ~72% (L60)** of D2 aggregate underprediction; D2’s SSE gain over B0 is almost entirely among non-transition customers.")
-    a("- Full H150 survival miscalibration is dominated by the **r=1–7** entitlement band (~70% of the aggregate gap at both landmarks).")
-    a("- The 17 validation→held-out reversals collapse into **6 correlated clusters**; the main scientific story is Full-weighted S2/Hybrid beating the development-favored direct R comparator on held-out.")
+    a("- Full H150 survival miscalibration is dominated by the **r=1–7** entitlement band (~70% of the *aggregate calibration-gap contribution* at both landmarks). That band is only ~30% of R at L30 and ~55% of R at L60—population share and gap contribution must not be conflated.")
+    a("- Seventeen validation→held-out directional reversals are related comparisons, not independent discoveries; the dominant theme is Full-weighted S2/Hybrid beating the development-favored direct R comparator on held-out.")
     a("")
     a("## 1. Integrity")
     a("")
@@ -111,7 +111,11 @@ def write_milestone_report(d1: D1Config, art: dict[str, Any]) -> Path:
     a("")
     a("**L30 contrast:** D3−D2 improvement is 79.7% from S; Hybrid-S2a−D2 improvement is entirely from S (R∖S slightly *hurts* Hybrid relative to D2).")
     a("")
-    a("Hybrid-S2a vs D2 SSE on F equals S2a-Full vs D2-on-R SSE on R exactly (routing identity; residual 0).")
+    a("Routing identity on **SSE differences** (not RMSE contrasts):")
+    a("")
+    a("`SSE_F(Hybrid-S2a) − SSE_F(D2) = SSE_R(S2a-Full) − SSE_R(D2-on-R)`")
+    a("")
+    a("(exact on held-out; residual 0). Equality of ΔSSE does **not** imply equality of ΔRMSE across F and R, because the populations and denominators differ.")
     a("")
     a("### 3.2 R∖S descriptive profile (PIT)")
     a("")
@@ -119,12 +123,18 @@ def write_milestone_report(d1: D1Config, art: dict[str, Any]) -> Path:
     a("")
     a("### 3.3 D3 vs Hybrid-S2a customer overlap vs D2")
     a("")
+    a("Two distinct correlations are reported: (i) prediction adjustments relative to D2, `pred(A)−pred(D2)`; (ii) individual squared-error improvements, `e(D2)²−e(A)²`.")
+    a("")
     for L in ("30", "60"):
         o = het["landmarks"][L]["overlap_D3_vs_HybridS2a_relative_to_D2"]
-        a(f"**L{L}** — Pearson corr of prediction adjustments vs D2: {_f(o['corr_prediction_adjustment_vs_base']['F']['pearson'], 3)}; "
-          f"corr of individual SE improvements: {_f(o['corr_individual_sq_error_improvement']['F']['pearson'], 3)}. "
-          f"Both helped: {_pct(o['cross_classification_F']['D3_helped__Hybrid-S2a_helped']['share'])} of F. "
-          f"At L60, overlap is stronger inside R∖S (pred-adj corr {_f(o['corr_prediction_adjustment_vs_base']['R_minus_S']['pearson'], 3)}).")
+        rs = o["corr_prediction_adjustment_vs_base"]["R_minus_S"]["pearson"]
+        rs_se = o["corr_individual_sq_error_improvement"]["R_minus_S"]["pearson"]
+        a(
+            f"**L{L}** — On F: pred-adjustment corr {_f(o['corr_prediction_adjustment_vs_base']['F']['pearson'], 3)}; "
+            f"squared-error-improvement corr {_f(o['corr_individual_sq_error_improvement']['F']['pearson'], 3)}. "
+            f"Both helped: {_pct(o['cross_classification_F']['D3_helped__Hybrid-S2a_helped']['share'])} of F. "
+            f"Inside R∖S: pred-adjustment corr {_f(rs, 3)}; squared-error-improvement corr {_f(rs_se, 3)}."
+        )
         a("")
     a("Descriptive only: no combined model or oracle routing was fit.")
     a("")
@@ -162,7 +172,7 @@ def write_milestone_report(d1: D1Config, art: dict[str, Any]) -> Path:
             a(f"| L{L} | {b} | {g['n']:,} | {_pct(g['share'])} | {_f(g['mean_predicted_survival'], 4)} | {_f(g['observed_survival'], 4)} | {_f(g['signed_gap_pp'])} | {_f(g['contribution_pp'])} | {_pct(g['signed_share_of_gap'])} |")
         a(f"| L{L} | **aggregate** | {blk['n']:,} | 100% | {_f(blk['mean_predicted_survival'], 4)} | {_f(blk['observed_survival'], 4)} | {_f(blk['gap_pp'])} | {_f(blk['gap_pp'])} | 100% |")
     a("")
-    a("Owner reconstruction verified: **r=1–7** contributes 70.25% (L30) and 70.17% (L60) of Full’s aggregate H150 gap.")
+    a("Owner reconstruction verified: **r=1–7** contributes 70.25% (L30) and 70.17% (L60) of Full’s aggregate H150 *gap*, while comprising only 30.2% (L30) and 54.9% (L60) of R.")
     a("")
     a("### 5.2 Validation → held-out change (symmetric Kitagawa-style)")
     a("")
@@ -172,11 +182,11 @@ def write_milestone_report(d1: D1Config, art: dict[str, Any]) -> Path:
         ch = surv["change_validation_to_heldout"][L]["entitlement_band"]["Full"]["symmetric"]
         a(f"| L{L} | {_f(ch['change_pp'])} | {_f(ch['composition_pp'])} | {_f(ch['within_pp'])} | {_f(ch['within_predicted_change_pp'])} | {_f(ch['within_observed_change_pp'])} |")
     a("")
-    a("Composition shifts are small relative to within-band changes. Within-band change is driven more by **higher observed survival** on held-out than by predicted-survival changes. Models also differ (development fit vs final refit), so this is not a causal identification of temporal drift.")
+    a("Composition shifts are small relative to within-band changes. Within-band change is driven more by **higher observed survival** on held-out than by predicted-survival changes. The fitting population and evaluation period both changed (development fit vs final refit; validation vs held-out cohort), so this decomposition does not identify a single causal drift mechanism.")
     a("")
     a("## 6. Validation ↔ held-out reconciliation")
     a("")
-    a(f"Seventeen nominal directional reversals group into **{recon['reversal_clusters']['n_clusters']} clusters** (not 17 independent discoveries). Dominant cluster: Full-weighted S2 / Hybrid vs direct R comparator.")
+    a("Seventeen nominal directional reversals are organized descriptively into related comparison groups for drafting discipline—not a formal clustering analysis or a claim of six independent scientific discoveries. The dominant theme is Full-weighted S2 / Hybrid versus the direct R comparator.")
     a("")
     a("| Comparison | Val ΔRMSE | HO ΔRMSE | Class |")
     a("|---|---:|---:|---|")
@@ -184,13 +194,13 @@ def write_milestone_report(d1: D1Config, art: dict[str, Any]) -> Path:
         for name, row in recon["named_comparisons"][L].items():
             a(f"| L{L} {name} | {_f(row.get('validation_point'))} | {_f(row.get('heldout_point'))} | {row.get('classification', 'descriptive')} |")
     a("")
-    a("**Comparator choice:** S2a-Full vs D2-R (primary) reverses; S2a-Full vs F-trained D2-on-R also favors S2a on held-out and equals Hybrid−D2 on F by construction. At L60, Hybrid-S2a ≈ D3 (descriptive ΔRMSE +0.10). D2 vs D1 at L60 is inconclusive on held-out (was a large D2 win on validation).")
+    a("**Comparator choice:** S2a-Full vs D2-R (primary) reverses on held-out; S2a-Full vs F-trained D2-on-R also favors S2a on held-out. The Hybrid−D2 ΔSSE on F equals the S2a−D2-on-R ΔSSE on R by routing (not equality of ΔRMSE). At L60, Hybrid-S2a ≈ D3 (descriptive ΔRMSE +0.10). D2 vs D1 at L60 is inconclusive on held-out (validation had favored D2). These changes are temporal/stability findings under a changed fit+cohort, not proof that validation estimates were “incorrect.”")
     a("")
     a("## 7. Scientific narrative recommendation (for later public drafting)")
     a("")
     a("1. Direct nonlinear prediction (D2) clearly beats historical means on held-out; waiting from L30 to L60 remains the largest mechanical+information gain.")
     a("2. Two-part D3 and Full-weighted Hybrid/S2 improve further, but **where** they help differs by landmark (S at L30; R∖S at L60).")
-    a("3. Survival probabilities remain useful for ranking and for monetary weighting, but **absolute H150 calibration is not deployment-ready** without acknowledging over-predicted churn (especially r=1–7).")
+    a("3. Survival probabilities remain useful for ranking and for monetary weighting, but **absolute H150 calibration is not deployment-ready** without acknowledging over-predicted churn (especially the r=1–7 band’s outsized *gap contribution*).")
     a("4. Aggregate underprediction is concentrated in rare subsequent commercial transitions; models should not be scored as if those transitions were known at landmark.")
     a("5. Do not declare a universal winning architecture; preferred model depends on objective (RMSE vs ranking vs calibrated probabilities vs aggregate bias).")
     a("")
@@ -200,7 +210,7 @@ def write_milestone_report(d1: D1Config, art: dict[str, Any]) -> Path:
     a("- Artifacts: `artifacts/m5/d1/d1_*.json`")
     a("- Interpretation memo: `docs/local/reviews/m5_scientific_interpretation.md`")
     a("")
-    a("Hard stop: no public README, no commit/push, no M5.D2.")
+    a("Hard stop for D1: no public README rewrite in D1; no commit/push from D1.")
     a("")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
@@ -259,8 +269,8 @@ def write_interpretation_memo(d1: D1Config, art: dict[str, Any]) -> Path:
     a("| **Held-out** | S2a-Full **beats** D2-R (P3/P7 Bonferroni); S2b vs S2a: win at L30, inconclusive at L60 (P8). |")
     a("| **Comparator note** | vs D2-on-R (F-trained restricted to R) also favors S2a on held-out; Hybrid≡S2a-on-R∪D2-on-F∖R. |")
     a("| **Error propagation** | Full can beat Temporal on survival scores yet (on validation) worsen monetary MSE via probability-induced error + cross terms; on held-out L30 the Full−Temporal monetary ordering also reverses. Preserve the mechanism; do not freeze the M4 qualitative winner. |")
-    a("| **Defensible claim** | Survival-weighted reconstructions are competitive on held-out for RMSE on R/F; development selection favored the wrong primary comparator outcome. |")
-    a("| **Not supported** | That Full survival probabilities are well calibrated; that Hybrid is always best for ranking or aggregate bias. |")
+    a("| **Defensible claim** | Survival-weighted reconstructions are competitive on held-out for RMSE on R/F relative to the specialized direct R comparator. Development and held-out orderings differ under a changed fit population and evaluation period. |")
+    a("| **Not supported** | That Full survival probabilities are well calibrated; that Hybrid is always best for ranking or aggregate bias; that validation results were simply “wrong.” |")
     a("")
     a("## RQ4 — Structured H150 renewal")
     a("")
@@ -280,14 +290,17 @@ def write_interpretation_memo(d1: D1Config, art: dict[str, Any]) -> Path:
     a("| **B. Value ranking (e.g. top 20%)** | Direct/Hybrid families capture ~28–30% vs ~38% perfect | Not causal incremental campaign value |")
     a("| **C. Aggregate monetary forecasting** | Still underpredict; ~65–72% of D2 bias in rare transitions | Transitions not known at T |")
     a("| **D. Churn risk ranking** | Full > Temporal > KM on AUC/capture | Ranking ≠ calibration |")
-    a("| **E. Absolute survival probabilities** | **None of the frozen sources is well calibrated at H150** | r=1–7 dominates gap (~70%) |")
+    a("| **E. Absolute survival probabilities** | **None of the frozen sources is well calibrated at H150** | r=1–7 ~70% of *gap contribution*; band is ~30%/55% of R |")
     a("")
     a("## Deployment implications of H150 calibration")
     a("")
     gap30 = surv["heldout"]["30"]["entitlement_band"]["Full"]["gap_pp"]
     gap60 = surv["heldout"]["60"]["entitlement_band"]["Full"]["gap_pp"]
+    share30 = surv["heldout"]["30"]["entitlement_band"]["Full"]["groups"]["r_1_7"]["share"]
+    share60 = surv["heldout"]["60"]["entitlement_band"]["Full"]["groups"]["r_1_7"]["share"]
     a(f"Full H150 signed gap: {_f(gap30)} pp (L30), {_f(gap60)} pp (L60). "
-      f"Share from r=1–7: {_pct(owner['Full_r_1_7_share_of_H150_gap_L30']['full_precision'])} / "
+      f"r=1–7 population share of R: {_pct(share30)} / {_pct(share60)}. "
+      f"r=1–7 signed share of aggregate gap: {_pct(owner['Full_r_1_7_share_of_H150_gap_L30']['full_precision'])} / "
       f"{_pct(owner['Full_r_1_7_share_of_H150_gap_L60']['full_precision'])}.")
     a("")
     a("Episode survival ≠ future monetary value: S2 uses survival as a *weighting* device for monetary scenarios. Good ranking of churn risk can coexist with bad absolute probabilities and still help or hurt monetary RMSE depending on cross terms.")
@@ -302,16 +315,18 @@ def write_interpretation_memo(d1: D1Config, art: dict[str, Any]) -> Path:
     a("| Same R∖S pattern at L30 for D3/Hybrid | **Contradicted** (S dominates; Hybrid R∖S share negative) |")
     a("| Transition customers dominate aggregate underprediction | **Supported** (~65%/72%) |")
     a("| D2 beats B0 mainly on transition customers | **Contradicted** (SSE gains almost all on non-transition) |")
-    a("| r=1–7 dominates Full H150 calib gap | **Supported** (~70% both landmarks) |")
+    a("| r=1–7 dominates Full H150 calib gap contribution | **Supported** (~70% both landmarks; distinct from population share) |")
     a("| Gap worsening is mainly composition shift | **Not supported** (within-band / higher observed survival dominate symmetric decomp) |")
-    a("| Val→HO S2 reversal = independent discoveries | **Contradicted** (correlated cluster around Full-weighted S2 vs direct) |")
+    a("| Val→HO S2 reversals are independent discoveries | **Contradicted** (related Full-weighted S2 vs direct comparisons) |")
     a("| Mechanism fully identified (refit vs cohort vs churn regime) | **Unidentified** — entangled |")
     a("")
-    a("## Recommended narrative for M5.D2 drafting")
+    a("## Recommended narrative for later public drafting")
     a("")
-    a("Lead with confirmatory held-out successes (D2 vs B0; L30→L60; D3; S2a vs D2-R with Bonferroni). Treat development S2 loss as a cautionary tale about validation selection, not as the final scientific answer. Emphasize objective-dependence and calibration limits. Keep post-hoc segment/transition/band analyses clearly labeled exploratory.")
+    a("Lead with confirmatory held-out successes (D2 vs B0; L30→L60; D3; S2a vs D2-R with Bonferroni). Describe validation→held-out ordering changes neutrally as temporal stability findings under a changed fit and cohort—not as proof that validation was incorrect. Emphasize objective-dependence and calibration limits. Keep post-hoc segment/transition/band analyses clearly labeled exploratory.")
     a("")
-    a(f"Reversal clusters for drafting discipline: {json.dumps(recon['reversal_clusters']['clusters'], indent=2)}")
+    a("Descriptive grouping of related reversals (for drafting; not a clustering analysis):")
+    a("")
+    a(f"```json\n{json.dumps(recon['reversal_clusters']['clusters'], indent=2)}\n```")
     a("")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
